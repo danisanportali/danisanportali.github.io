@@ -65,6 +65,13 @@ details p{margin:10px 0 0;color:var(--muted)}
 .cta h2{color:#fff;font-size:30px;margin-bottom:10px}
 .cta p{color:#f6e6e9;margin:0 auto;max-width:420px}
 footer{text-align:center;color:#d9b9c0;font-size:13px;margin-top:26px}
+.price{background:var(--rose);border-radius:22px;padding:26px 22px}
+.amt{font:600 58px/1 Lora,Georgia,serif;color:var(--wine)}
+.per{color:var(--muted);margin:8px 0 16px;font-weight:500}
+.price ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.price li{display:flex;gap:12px;align-items:flex-start}
+.price li svg{flex:none;width:22px;height:22px;margin-top:3px;stroke:var(--wine2);fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.price .note{margin:16px 0 0;color:var(--muted);font-size:15px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -132,6 +139,26 @@ window.CONTACT = {
   </div>
 </section>
 
+<section id="fiyat">
+  <div class="wrap">
+    <div class="lab">Fiyat</div>
+    <h2>Bir kez ödersiniz, <em>portal sizin olur.</em></h2>
+    <div class="price">
+      <div class="amt">4.900 ₺</div>
+      <div class="per">tek seferlik · aylık ücret yok</div>
+      <ul>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Kendi alan adınız, logonuz ve renkleriniz</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Online randevu talebi ve tek dokunuşla onay</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>E-posta ve telefon bildirimleri, otomatik hatırlatmalar</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Gizli seans notları, ödevler ve okundu bilgisi</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Seans sıklığı takibi ve ajanda</li>
+        <li><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>Kurulum ve kısa kullanım eğitimi</li>
+      </ul>
+      <p class="note">Portal sizin adınıza açılan hesaplarda çalışır; danışan bilgileriniz kendi hesabınızda durur. Tek ek masraf, alan adınızın yıllık yenileme ücretidir.</p>
+    </div>
+  </div>
+</section>
+
 <section>
   <div class="wrap">
     <div class="lab">Sık sorulanlar</div>
@@ -140,14 +167,14 @@ window.CONTACT = {
     <details><summary>Danışanlar nasıl giriş yapıyor?</summary><p>E-postalarına gelen tek kullanımlık giriş bağlantısıyla ya da kendi belirledikleri şifreyle.</p></details>
     <details><summary>Bir danışan başkasının notlarını görebilir mi?</summary><p>Hayır. Her danışan yalnızca kendi randevularını ve kendi seans notlarını görür. E-postalarda not içeriği yer almaz; danışan notu portala girerek okur.</p></details>
     <details><summary>Online seanslarda da kullanabilir miyim?</summary><p>Evet. Danışan randevu isterken yüz yüze ya da online seçebilir; online görüşme bağlantınızı portala ekleyebilirsiniz.</p></details>
-    <details><summary>Ücreti nedir?</summary><p>Kurulum ve aylık kullanım bedeli için bize yazın; ihtiyacınıza göre bilgi verelim.</p></details>
+    <details><summary>Ücreti nedir? Aylık ödeme var mı?</summary><p>Tek seferlik 4.900 ₺. Aylık ücret yok; tek ek masraf alan adınızın yıllık yenileme ücretidir.</p></details>
   </div>
 </section>
 
 <div class="cta">
   <div class="wrap">
     <h2>WhatsApp karmaşasını bırakın.</h2>
-    <p>Danışanlarınıza ilk randevudan itibaren profesyonel bir deneyim sunun.</p>
+    <p>Danışanlarınıza ilk randevudan itibaren profesyonel bir deneyim sunun. Tek seferlik 4.900 ₺, aylık ücret yok.</p>
     <div class="btns">
       <a class="btn b1" href="demo/">Demoyu kendiniz deneyin</a>
       <a class="btn b2 js-wa" hidden target="_blank" rel="noopener">WhatsApp'tan yazın</a>
