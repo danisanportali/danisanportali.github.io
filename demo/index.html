@@ -201,7 +201,7 @@ function demoApi() {
   const iso = t => new Date(t).toISOString();
   let role = 'therapist', n = 0, demoPw = false; const id = () => 'd' + (++n);
   const T = { id: 't1', email: 'deniz@ornek.com', role: 'therapist', full_name: 'Deniz Aydın' };
-  const settings = { id: 1, practice_name: 'Deniz Aydın Psikolojik Danışmanlık', therapist_name: 'Deniz Aydın', title: 'Uzm. Klinik Psikolog', phone: '0555 000 00 00', email: 'deniz@ornek.com', address: 'Örnek Mah. Huzur Sok. No:5 D:3, Kadıköy / İstanbul', online_link: 'https://meet.ornek.com/deniz-aydin', session_minutes: 50, default_fee: 2500, currency: 'TRY',
+  const settings = { id: 1, practice_name: 'Deniz Aydın Psikolojik Danışmanlık', therapist_name: 'Deniz Aydın', title: 'Uzm. Klinik Psikolog', phone: '0555 000 00 00', email: 'deniz@ornek.com', address: 'Örnek Mah. Huzur Sok. No:5 D:3, Kadıköy / İstanbul', online_link: 'https://meet.ornek.com/deniz-aydin', session_minutes: 50, break_minutes: 10, inperson_last_start: '16:15', online_only_days: [0], default_fee: 2500, currency: 'TRY',
     weekly_hours: { 1: ['10:00', '11:00', '13:00', '14:00', '15:00', '16:00'], 2: ['10:00', '11:00', '13:00', '14:00', '15:00', '16:00'], 3: ['10:00', '11:00', '13:00', '14:00'], 4: ['10:00', '11:00', '13:00', '14:00', '15:00', '16:00'], 5: ['10:00', '11:00', '13:00', '14:00'] },
     blocked_dates: [], horizon_days: 21, min_notice_hours: 12, cancel_hours: 24,
     cancel_policy: 'Seanstan 24 saat öncesine kadar yapılan iptallerde ücret alınmaz. Daha geç iptaller ve gelinmeyen seanslar ücretlendirilir.',
@@ -248,6 +248,7 @@ function demoApi() {
     async setPendingEmail(cid, email) { const e = (email || '').trim().toLowerCase() || null;
       if (e && clients.some(c => c.id !== cid && (c.email || '').toLowerCase() === e)) throw new Error('Bu e-posta adresiyle kayıtlı bir danışan zaten var. Gerekirse “Hesapla eşleştir” bölümünü kullanın.');
       clients.find(c => c.id === cid).email = e; },
+    async deleteClient(cid) { for (const arr of [appts, notes, notifs]) for (let i = arr.length - 1; i >= 0; i--) if (arr[i].client_id === cid) arr.splice(i, 1); clients.splice(clients.findIndex(c => c.id === cid), 1); },
     async mergeClients(pid, rid) { const p = clients.find(c => c.id === pid), r = clients.find(c => c.id === rid);
       for (const arr of [appts, notes, notifs]) arr.forEach(x => { if (x.client_id === pid) x.client_id = rid; });
       r.full_name = r.full_name || p.full_name; r.phone = r.phone || p.phone; r.fee = r.fee ?? p.fee; r.session_interval_days = r.session_interval_days || p.session_interval_days;
@@ -310,6 +311,7 @@ async function supaApi() {
     async addPendingClient(name, email, phone) { return ok(await sb.rpc('add_pending_client', { p_name: name, p_email: email || null, p_phone: phone || null })); },
     async setPendingEmail(cid, email) { ok(await sb.rpc('set_pending_email', { p_id: cid, p_email: email || null })); },
     async mergeClients(pid, rid) { ok(await sb.rpc('merge_clients', { p_pending: pid, p_real: rid })); },
+    async deleteClient(cid) { ok(await sb.rpc('delete_client', { p_id: cid })); },
     async setClientFreq(cid, days, last) { ok(await sb.from('profiles').update({ session_interval_days: days, last_session_date: last, freq_reminded_for: null }).eq('id', cid)); },
     async listAppointments() { return ok(await sb.from('appointments').select('*').order('starts_at')); },
     async busySlots(from, to) { return ok(await sb.rpc('busy_slots', { p_from: from, p_to: to })); },
@@ -361,16 +363,30 @@ function tabsFor() {
   return isT() ? [['talepler', 'Talepler', pending().length], ['ajanda', 'Ajanda'], ['danisanlar', 'Danışanlar'], ['ayarlar', 'Ayarlar']]
     : [['randevu', 'Randevu al'], ['randevularim', 'Randevularım'], ['notlar', 'Seans notlarım', unreadNotes()], ['bildirimler', 'Bildirimler', unreadNotifs()], ['hesap', 'Hesabım']];
 }
-function freeSlots() {
+function freeSlots(mode) {
+  // Seans süresi + mola hesaba katılır. Bir gün için yazılan değer tek saat ("16:00")
+  // ya da çalışma aralığı ("10:00-18:00") olabilir. Aralıkta seanslar arka arkaya,
+  // aralarında mola bırakılarak sıralanır; alınmış bir seans varsa sonraki seans
+  // onun mola bitiminden başlar.
   const s = S.settings, now = Date.now(), minT = now + (s.min_notice_hours || 0) * HOUR, today = ymdOf(now);
-  const busy = new Set(S.busy.map(b => +new Date(b.starts_at)));
-  S.appts.forEach(a => { if (['pending', 'confirmed'].includes(a.status)) busy.add(+new Date(a.starts_at)); });
+  const D = (+s.session_minutes || 50) * 60000, BR = (+s.break_minutes || 0) * 60000;
+  const iv = [], seen = new Set();
+  const addB = (st, dur) => { const a = +new Date(st); if (seen.has(a)) return; seen.add(a); iv.push([a, a + (+dur || +s.session_minutes || 50) * 60000]); };
+  (S.busy || []).forEach(b => addB(b.starts_at, b.duration_min));
+  S.appts.forEach(a => { if (['pending', 'confirmed'].includes(a.status)) addB(a.starts_at, a.duration_min); });
+  const clash = t => iv.filter(([a, b]) => t < b + BR && t + D + BR > a);
   const out = [];
   for (let i = 0; i <= (s.horizon_days || 21); i++) {
-    const d = addDays(today, i), hours = (s.weekly_hours || {})[wdOf(d)] || [];
-    if ((s.blocked_dates || []).includes(d) || !hours.length) continue;
-    const slots = hours.map(h => slotISO(d, h)).filter(t => +new Date(t) > minT && !busy.has(+new Date(t)));
-    out.push({ d, slots });
+    const d = addDays(today, i), spec = (s.weekly_hours || {})[wdOf(d)] || [];
+    if ((s.blocked_dates || []).includes(d) || !spec.length) continue;
+    const set = new Set();
+    spec.forEach(h => { const m = /^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$/.exec(String(h).trim());
+      if (!m) { const t = +new Date(slotISO(d, h)); if (t > minT && !clash(t).length) set.add(t); return; }
+      let t = +new Date(slotISO(d, m[1])); const end = +new Date(slotISO(d, m[2]));
+      for (let g = 0; g < 200 && t + D <= end; g++) { const c = clash(t); if (c.length) { t = Math.max(...c.map(x => x[1] + BR)); continue; } if (t > minT) set.add(t); t += D + BR; } });
+    let arr = [...set].sort((a, b) => a - b); const onlyOnline = mode === 'yuz_yuze' && (s.online_only_days || []).includes(wdOf(d));
+    if (mode === 'yuz_yuze') arr = onlyOnline ? [] : arr.filter(t => !s.inperson_last_start || new Date(t + OFF).toISOString().slice(11, 16) <= s.inperson_last_start);
+    out.push({ d, onlyOnline, slots: arr.map(t => new Date(t).toISOString()) });
   }
   return out;
 }
@@ -528,7 +544,8 @@ function clientFile(cid) {
   <div class="cols"><section><h3 style="margin-bottom:10px">Seans notları</h3>${notes.length ? notes.map(n => noteCard(n, true)).join('') : '<div class="empty">Bu danışana henüz not eklenmedi.</div>'}</section>
   <aside>${c.pending ? pendingPanel(c) : ''}<form class="panel" data-form="freq" data-c="${esc(cid)}" style="margin-bottom:18px"><h3>Seans sıklığı ve son seans</h3><p class="small muted">Bir sonraki seans zamanı yaklaşınca danışana randevu alması için e-posta ve telefon bildirimi gider. Yaklaşan bir randevusu varsa hatırlatma gönderilmez.</p><label>Sıklık<select name="interval" id="freq">${FREQ.map(([v, l]) => `<option value="${v}" ${(+c.session_interval_days || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Son seans tarihi<input type="date" name="last" id="last-date" value="${st.lastAt ? ymdOf(st.lastAt) : ''}" max="${ymdOf(Date.now())}"></label><p class="small muted" style="margin-top:-6px">Portal öncesi seanslar için tarihi buradan girebilirsiniz. Portaldan daha yeni bir seans olursa en son tarih kullanılır.</p>${(() => { const nd = nextDue(cid, c.session_interval_days); return nd === 'upcoming' ? '<p class="small muted">Yaklaşan bir randevusu olduğu için şu an hatırlatma gerekmiyor.</p>' : nd ? `<p class="small">Önerilen sonraki seans: <b>${esc(fDay.format(nd))}</b></p>` : (c.session_interval_days ? '<p class="small muted">İlk seans tamamlanınca önerilen tarih burada görünür.</p>' : ''); })()}<button>Kaydet</button></form>
   <div class="panel"><h3>Randevu geçmişi</h3>${hist.length ? `<ul class="list">${hist.map(a => `<li><div class="spread" style="margin:0"><span class="nowrap"><b>${esc(fShort.format(new Date(a.starts_at)))}</b> ${fTime.format(new Date(a.starts_at))}</span>${chip(a.status)}</div>
-    <span class="small muted">${MODE[a.mode]}</span></li>`).join('')}</ul>` : '<p class="muted">Kayıt yok.</p>'}</div></aside></div>`;
+    <span class="small muted">${MODE[a.mode]}</span></li>`).join('')}</ul>` : '<p class="muted">Kayıt yok.</p>'}</div>
+  <div class="panel" style="margin-top:18px"><h3>Danışanı sil</h3><p class="small muted">Danışanın randevuları, seans notları, bildirimleri${c.pending ? '' : ' ve portal hesabı'} kalıcı olarak silinir. Bu işlem geri alınamaz.</p><button data-act="delClient" data-c="${esc(cid)}" style="color:var(--bad);border-color:var(--bad)">Danışanı sil</button></div></aside></div>`;
 }
 function pendingPanel(c) {
   const url = location.origin + location.pathname, reg = S.clients.filter(x => !x.pending && x.id !== c.id).sort((a, b) => (a.full_name || a.email || '').localeCompare(b.full_name || b.email || '', 'tr'));
@@ -564,15 +581,18 @@ function noteCard(n, t) {
 function tSettings() {
   const s = S.settings, wh = s.weekly_hours || {};
   return `<h2>Ayarlar</h2><form data-form="settings" class="cols"><section>
-    <div class="panel" style="margin-bottom:18px"><h3>Çalışma saatleri</h3><p class="small muted">Her gün için seans başlangıç saatlerini virgülle yazın. Boş bırakılan gün kapalıdır. Danışanlar yalnızca bu saatleri görür.</p>
-    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<label>${WD[d]}<input name="wh${d}" id="wh${d}" value="${esc((wh[d] || []).join(', '))}" placeholder="Kapalı"></label>`).join('')}
+    <div class="panel" style="margin-bottom:18px"><h3>Çalışma saatleri</h3><p class="small muted">Her gün için çalışma aralığınızı yazın, örneğin <b>10:00-18:00</b>. Seanslar bu aralıkta, aralarına mola bırakılarak arka arkaya sıralanır; bir seans alındığında sonraki seans onun mola bitiminden açılır. İsterseniz tek tek başlangıç saatleri de yazabilirsiniz (10:00, 11:15). Aralığın bitiş saati, son seansın bitmesi gereken saattir. Boş bırakılan gün kapalıdır.</p>
+    ${[1, 2, 3, 4, 5, 6, 0].map(d => `<label>${WD[d]}<input name="wh${d}" id="wh${d}" value="${esc((wh[d] || []).join(', '))}" placeholder="Kapalı · örn. 10:00-18:00"></label>`).join('')}
     <label>Kapalı günler (izin, tatil). Virgülle, YYYY-AA-GG biçiminde<input name="blocked" id="blocked" value="${esc((s.blocked_dates || []).join(', '))}" placeholder="2026-12-31, 2027-01-01"></label></div>
     <div class="panel"><h3>Randevu kuralları</h3><div class="grid2f">
       <label>Seans süresi (dk)<input type="number" name="session_minutes" id="s-min" min="15" value="${esc(s.session_minutes)}"></label>
+      <label>Seanslar arası mola (dk)<input type="number" name="break_minutes" id="s-brk" min="0" max="120" value="${esc(s.break_minutes ?? 0)}"></label>
+      <label>Yüz yüze için son başlangıç saati<input type="time" name="inperson_last_start" id="s-ipl" step="300" value="${esc(s.inperson_last_start || '')}"></label>
       <label>Kaç gün ilerisi açık<input type="number" name="horizon_days" id="s-hor" min="1" max="120" value="${esc(s.horizon_days)}"></label>
       <label>En az kaç saat önceden talep<input type="number" name="min_notice_hours" id="s-not" min="0" value="${esc(s.min_notice_hours)}"></label>
       <label>Uygulamadan iptal için son saat<input type="number" name="cancel_hours" id="s-can" min="0" value="${esc(s.cancel_hours)}"></label>
       <label>Hatırlatma (seanstan kaç saat önce)<input name="reminder_hours" id="s-rem" value="${esc((s.reminder_hours || []).join(', '))}" placeholder="24, 1"></label></div>
+      <fieldset style="border:0;margin:0 0 14px;padding:0"><legend class="small" style="font-weight:600;margin-bottom:6px">Yalnızca online görüşme yapılan günler</legend><div class="row" style="flex-wrap:wrap;gap:6px 18px">${[1, 2, 3, 4, 5, 6, 0].map(d => `<label class="check" style="margin:0"><input type="checkbox" name="oo${d}" id="s-oo${d}" ${(s.online_only_days || []).includes(d) ? 'checked' : ''}> ${WD[d]}</label>`).join('')}</div><p class="small muted" style="margin:6px 0 0">Bu günlerde danışan yüz yüze seans seçemez. Son başlangıç saatini boş bırakırsanız yüz yüze seanslar tüm saatlerde açık olur.</p></fieldset>
       <label>İptal politikası<textarea name="cancel_policy" id="s-pol" rows="3">${esc(s.cancel_policy)}</textarea></label>
       <label>Danışan onay metni (KVKK açık rıza)<textarea name="kvkk_text" id="s-kvkk" rows="4">${esc(s.kvkk_text)}</textarea></label></div></section>
     <aside><div class="panel"><h3>Muayenehane bilgileri</h3>
@@ -603,21 +623,23 @@ function nextCard() {
   return `<div class="next fade"><div><p class="small" style="opacity:.85;margin:0">${soon ? 'Hatırlatma: seansınız yaklaşıyor' : n.status === 'confirmed' ? 'Sonraki seansınız' : 'Onay bekleyen talebiniz'}</p><p class="big" style="margin:4px 0">${esc(when(n.starts_at))}</p><p class="small" style="margin:0;opacity:.85">${MODE[n.mode]} · ${n.duration_min} dk · ${esc(rel(n.starts_at))}${n.mode === 'online' && n.status === 'confirmed' && S.settings.online_link && /^https:\/\//.test(S.settings.online_link) ? ` · <a href="${esc(S.settings.online_link)}" target="_blank" rel="noopener">Görüşme bağlantısı</a>` : n.mode === 'yuz_yuze' && S.settings.address ? ' · ' + esc(S.settings.address) : ''}</p></div><div>${chip(n.status)}</div></div>`;
 }
 function cBook() {
-  const days = freeSlots(), s = S.settings, p = S.pick;
+  const s = S.settings, p = S.pick, days = freeSlots(p.mode);
   const nd = nextDue(S.me.id, S.me.session_interval_days), dueY = nd instanceof Date ? ymdOf(nd) : null;
   if (!p.day || !days.some(d => d.d === p.day && d.slots.length)) p.day = ((dueY && days.find(d => d.slots.length && d.d >= dueY)) || days.find(d => d.slots.length) || {}).d || null;
   const cur = days.find(d => d.d === p.day);
   if (p.slot && !(cur?.slots || []).includes(p.slot)) p.slot = null;
   return `<div class="cols"><section><h2>Randevu al</h2><p class="muted">Boş saatlerden birini seçip talep gönderin. ${esc(s.therapist_name || 'Psikoloğunuz')} onayladığında size bildirim ve e-posta gelir.</p>
+    <div class="seg" role="group" aria-label="Görüşme şekli">${Object.entries(MODE).map(([k, v]) => `<button data-act="pickMode" data-m="${k}" aria-pressed="${p.mode === k}">${v}</button>`).join('')}</div>
+    ${p.mode === 'yuz_yuze' && (s.inperson_last_start || (s.online_only_days || []).length) ? `<p class="small muted" style="margin-top:-8px">Yüz yüze seanslar${s.inperson_last_start ? ` en geç ${esc(s.inperson_last_start)}'te başlar` : ''}${(s.online_only_days || []).length ? `${s.inperson_last_start ? '; ' : ' '}${esc((s.online_only_days || []).map(x => WD[x]).join(', '))} günleri yalnızca online görüşme yapılır` : ''}. Diğer saatler için Online'ı seçin.</p>` : ''}
     ${S.me.session_interval_days ? `<p class="panel small" style="padding:12px 14px">Belirlenen seans sıklığınız: <b>${esc(freqLabel(S.me.session_interval_days))}</b>${nd instanceof Date ? ` · Önerilen sonraki seans: <b>${esc(fDay.format(nd))}</b> civarı` : ''}</p>` : ''}
-    ${days.some(d => d.slots.length) ? `<div class="days" role="group" aria-label="Gün seçin">${days.map(d => { const dt = dateOfYmd(d.d); return `<button class="day" data-act="pickDay" data-d="${d.d}" aria-pressed="${d.d === p.day}" ${d.slots.length ? '' : 'disabled'}><span>${esc(fWd.format(dt))}</span><b>${fNum.format(dt)}</b><span>${esc(fMon.format(dt))}</span><small>${d.slots.length ? d.slots.length + ' boş' : 'Dolu'}</small></button>`; }).join('')}</div>
+    ${days.some(d => d.slots.length) ? `<div class="days" role="group" aria-label="Gün seçin">${days.map(d => { const dt = dateOfYmd(d.d); return `<button class="day" data-act="pickDay" data-d="${d.d}" aria-pressed="${d.d === p.day}" ${d.slots.length ? '' : 'disabled'}><span>${esc(fWd.format(dt))}</span><b>${fNum.format(dt)}</b><span>${esc(fMon.format(dt))}</span><small>${d.slots.length ? d.slots.length + ' boş' : d.onlyOnline ? 'Yalnız online' : 'Dolu'}</small></button>`; }).join('')}</div>
     <h3 style="margin-top:16px">${cur ? esc(fDay.format(dateOfYmd(cur.d))) : ''}</h3>
     <div class="slots" role="group" aria-label="Saat seçin">${(cur?.slots || []).map(t => `<button data-act="pickSlot" data-t="${esc(t)}" aria-pressed="${t === p.slot}">${fTime.format(new Date(t))}</button>`).join('')}</div>`
     : '<div class="empty">Önümüzdeki günlerde boş saat görünmüyor. Lütfen daha sonra tekrar bakın ya da psikoloğunuzla iletişime geçin.</div>'}</section>
     <aside><form class="panel" data-form="request"><h3>Talebiniz</h3>
       <p class="when" style="font-size:22px">${p.slot ? esc(when(p.slot)) : '<span class="muted" style="font-size:16px;font-weight:400">Henüz saat seçmediniz</span>'}</p>
       <p class="small muted">${s.session_minutes} dakika</p>
-      <label>Görüşme şekli<select name="mode" id="r-mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}" ${p.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <p class="small" style="margin:0 0 12px">Görüşme şekli: <b>${esc(MODE[p.mode])}</b></p><input type="hidden" name="mode" id="r-mode" value="${esc(p.mode)}">
       <label>Not (isteğe bağlı)<textarea name="client_note" id="r-note" rows="3" placeholder="Psikoloğunuza iletmek istediğiniz kısa bir not">${esc(p.note)}</textarea></label>
       <button class="primary" ${p.slot ? '' : 'disabled'} style="width:100%">Randevu talebi gönder</button>
       ${s.cancel_policy ? `<p class="small muted" style="margin-top:12px">${esc(s.cancel_policy)}</p>` : ''}</form></aside></div>`;
@@ -688,6 +710,9 @@ const A = {
   cancelT: async d => { if (await ask('Randevu iptal edilsin mi?', 'Danışana iptal bildirimi ve e-postası gider. Saat yeniden boşa çıkar.', 'İptal et')) run(() => S.api.updateAppointment(d.id, { status: 'cancelled' }), 'Randevu iptal edildi.'); },
   cancelC: async d => { if (await ask('Randevu iptal edilsin mi?', 'Psikoloğunuza bilgi verilir. Bu işlem geri alınamaz; yeni bir saat talep edebilirsiniz.', 'İptal et')) run(() => S.api.updateAppointment(d.id, { status: 'cancelled' }), 'Randevunuz iptal edildi.'); },
   toggleNew: () => { S.showNew = !S.showNew; render(); },
+  delClient: async d => { const c = cById(d.c); const name = c.full_name || c.email || 'Bu danışan';
+    if (!await ask(`${name} silinsin mi?`, `${name} adlı danışanın tüm randevuları, seans notları ve bildirimleri${c.pending ? '' : ', portal hesabıyla birlikte,'} kalıcı olarak silinecek. Bu işlem geri alınamaz.`, 'Kalıcı olarak sil')) return;
+    run(async () => { await S.api.deleteClient(d.c); S.clientId = null; S.draft = null; }, `${name} silindi.`); },
   toggleAddClient: () => { S.showAddClient = !S.showAddClient; render(); if (S.showAddClient) $('#ac-name')?.focus(); },
   openClient: d => { S.tab = 'danisanlar'; S.clientId = d.c; if (S.draft && S.draft.client_id !== d.c) S.draft = null; render(); scrollTo(0, 0); },
   closeClient: () => { S.clientId = null; S.draft = null; render(); },
@@ -698,6 +723,7 @@ const A = {
   cancelDraft: () => { S.draft = null; render(); },
   delNote: async d => { if (await ask('Not silinsin mi?', 'Not danışanın portalından da kaldırılır. Bu işlem geri alınamaz.', 'Sil')) run(() => S.api.deleteNote(d.id), 'Not silindi.'); },
   pickDay: d => { S.pick.day = d.d; S.pick.slot = null; render(); },
+  pickMode: d => { S.pick.mode = d.m; render(); },
   pickSlot: d => { S.pick.slot = d.t; render(); },
   paid: (d, el) => run(() => S.api.updateAppointment(d.id, { paid: el.checked }), el.checked ? 'Ödeme kaydedildi.' : 'Ödeme kaldırıldı.')
 };
@@ -719,10 +745,11 @@ const FORMS = {
   note: f => { const d = S.draft, pts = draftPoints(); if (!pts.length) { toast('En az bir madde yazın.'); return; }
     const body = { id: d.id, client_id: d.client_id, session_date: d.session_date, appointment_id: d.appointment_id || null, title: (d.title || '').trim() || 'Seans çıkarımları', points: pts, homework: (d.homework || '').trim() || null };
     run(async () => { await S.api.saveNote(body); S.draft = null; }, d.id ? 'Not güncellendi.' : 'Not danışanın portalına eklendi.'); },
-  settings: f => { const wh = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) { const v = csv(f.elements['wh' + d].value); const bad = v.find(x => !/^([01]\d|2[0-3]):[0-5]\d$/.test(x)); if (bad) { toast(`${WD[d]} için “${bad}” geçerli bir saat değil (örn. 09:00).`); return; } if (v.length) wh[d] = [...new Set(v)].sort(); }
+  settings: f => { const wh = {}; for (const d of [0, 1, 2, 3, 4, 5, 6]) { const v = csv(f.elements['wh' + d].value); const HM = /^([01]\d|2[0-3]):[0-5]\d$/, okv = x => { const r = x.split(/\s*-\s*/); return r.length === 1 ? HM.test(r[0]) : r.length === 2 && HM.test(r[0]) && HM.test(r[1]) && r[0] < r[1]; };
+    const bad = v.find(x => !okv(x)); if (bad) { toast(`${WD[d]} için “${bad}” geçerli değil. Saat (09:00) ya da aralık (10:00-18:00) yazın.`); return; } if (v.length) wh[d] = [...new Set(v.map(x => x.replace(/\s*-\s*/, '-')))].sort(); }
     const bl = csv(f.elements.blocked.value); if (bl.some(x => !/^\d{4}-\d{2}-\d{2}$/.test(x))) { toast('Kapalı günleri YYYY-AA-GG biçiminde yazın.'); return; }
     const el = k => f.elements[k].value, num = k => el(k) === '' ? null : +el(k);
-    const s = { ...S.settings, weekly_hours: wh, blocked_dates: bl, session_minutes: num('session_minutes') || 50, horizon_days: num('horizon_days') || 21, min_notice_hours: num('min_notice_hours') || 0, cancel_hours: num('cancel_hours') || 0,
+    const s = { ...S.settings, weekly_hours: wh, blocked_dates: bl, session_minutes: num('session_minutes') || 50, break_minutes: Math.min(120, Math.max(0, num('break_minutes') || 0)), inperson_last_start: el('inperson_last_start') || null, online_only_days: [0, 1, 2, 3, 4, 5, 6].filter(d => f.elements['oo' + d].checked), horizon_days: num('horizon_days') || 21, min_notice_hours: num('min_notice_hours') || 0, cancel_hours: num('cancel_hours') || 0,
       reminder_hours: csv(el('reminder_hours')).map(Number).filter(n => n > 0), cancel_policy: el('cancel_policy').trim(), kvkk_text: el('kvkk_text').trim() };
     for (const k of ['practice_name', 'therapist_name', 'title', 'phone', 'email', 'address', 'online_link']) s[k] = el(k).trim();
     run(() => S.api.saveSettings(s), 'Ayarlar kaydedildi.'); },
