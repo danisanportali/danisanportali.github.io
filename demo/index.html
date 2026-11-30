@@ -63,7 +63,7 @@ main{padding-block:24px calc(64px + env(safe-area-inset-bottom,0px))}
 .muted{color:var(--muted)}
 .small{font-size:14px}
 .chip{display:inline-block;font:500 13px Inter,sans-serif;padding:2px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap;vertical-align:2px}
-.c-pending{color:var(--warn)}.c-confirmed{color:var(--ok)}.c-completed{color:var(--muted)}.c-declined,.c-cancelled,.c-no_show{color:var(--bad)}.c-new{color:var(--acctext)}
+.c-pending{color:var(--warn)}.c-confirmed{color:var(--ok)}.c-completed{color:var(--muted)}.c-declined,.c-cancelled,.c-no_show{color:var(--bad)}.c-new{color:var(--acctext)}.c-wait{color:var(--warn)}
 button,.btn{font:500 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 button:hover,.btn:hover{border-color:var(--muted)}
 button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--acctext);outline-offset:2px}
@@ -211,7 +211,8 @@ function demoApi() {
     { id: 'c1', role: 'client', full_name: 'Elif Yılmaz', phone: '0555 000 11 22', email: 'elif@ornek.com', fee: 2500, session_interval_days: 7, kvkk_consent_at: consent },
     { id: 'c2', role: 'client', full_name: 'Mert Kaya', phone: '0555 000 33 44', email: 'mert@ornek.com', fee: 2200, session_interval_days: 14, kvkk_consent_at: consent },
     { id: 'c3', role: 'client', full_name: 'Zeynep Arslan', phone: '0555 000 55 66', email: 'zeynep@ornek.com', fee: null, kvkk_consent_at: iso(Date.now() - 2 * HOUR) },
-    { id: 'c4', role: 'client', full_name: 'Can Demir', phone: '0555 000 77 88', email: 'can@ornek.com', fee: 2500, kvkk_consent_at: consent }];
+    { id: 'c4', role: 'client', full_name: 'Can Demir', phone: '0555 000 77 88', email: 'can@ornek.com', fee: 2500, kvkk_consent_at: consent },
+    { id: 'c5', role: 'client', full_name: 'Ayşe Korkmaz', phone: '0555 000 99 00', email: null, fee: 2500, session_interval_days: 14, last_session_date: addDays(today, -9), pending: true }];
   const A = (client_id, starts_at, status, extra = {}) => ({ id: id(), client_id, starts_at: iso(starts_at), duration_min: 50, mode: 'yuz_yuze', status, client_note: '', fee: clients.find(c => c.id === client_id).fee ?? settings.default_fee, paid: status === 'completed', created_at: iso(+new Date(starts_at) - 5 * DAY), decided_at: iso(+new Date(starts_at) - 4 * DAY), ...extra });
   const appts = [
     A('c1', at(-21, '14:00'), 'completed'), A('c1', at(-14, '14:00'), 'completed'), A('c1', at(-7, '14:00'), 'completed'),
@@ -224,6 +225,7 @@ function demoApi() {
   const notes = [
     { id: id(), client_id: 'c1', session_date: addDays(today, -14), title: 'İlk değerlendirmenin özeti', points: ['Başvuru nedenin: son altı aydır artan kaygı ve uykuya dalmada güçlük.', 'Destek sistemin: yakın bir arkadaşın ve kız kardeşin; aile ile iletişim zaman zaman zorlayıcı.', 'Ortak hedeflerimiz: kaygıyı erken fark etmek ve yönetmek, uyku düzenini oturtmak, iş ile özel yaşam arasındaki sınırı netleştirmek.', 'Haftada bir, 50 dakikalık seanslarla ilerlemeye karar verdik.'], homework: '', created_at: iso(Date.now() - 14 * DAY), read_at: iso(Date.now() - 13 * DAY) },
     { id: id(), client_id: 'c1', session_date: addDays(today, -7), title: 'Kaygıyla baş etme ve uyku', points: ['Toplantılardan önce yoğunlaşan kaygıyı konuştuk; çarpıntı ve mide sıkışmasını artık erken fark edebiliyorsun.', 'Kaygı anında düşünceyle tartışmak yerine önce nefesi yavaşlatmanın (4 saniye al, 6 saniye ver) işe yaradığını gördük.', 'Uykuya geçişi zorlaştıran “yatakta plan yapma” alışkanlığını fark ettik.', 'Eleştirel iç sesin sıklıkla “yetersizim” temasına döndüğünü birlikte not ettik.'], homework: 'Yatmadan 30 dakika önce ekranı bırak; aklına gelen işleri kâğıda yazıp kenara koy. Hafta boyunca kaygı anlarını 0–10 arasında puanlayıp kısa not al.', created_at: iso(Date.now() - 7 * DAY), read_at: null },
+    { id: id(), client_id: 'c5', session_date: addDays(today, -9), title: 'Yas sürecinde kendine alan açmak', points: ['Annenin kaybının ardından ilk ayları konuştuk; suçluluk duygusunun sık geldiğini fark ettik.', 'Kendine dinlenme izni vermenin “bırakmak” anlamına gelmediğini konuştuk.'], homework: 'Hafta içinde annenle ilgili bir anıyı kısa bir mektupla yaz.', created_at: iso(Date.now() - 9 * DAY), read_at: null },
     { id: id(), client_id: 'c2', session_date: addDays(today, -3), title: 'Sınır koyma', points: ['İş yerinde “hayır” diyememenin yarattığı yükü konuştuk.', 'Kısa ve net bir ret cümlesi üzerinde çalıştık.'], homework: 'Bu hafta küçük bir talebe nazikçe “bu hafta yetişemem” demeyi dene ve nasıl hissettirdiğini yaz.', created_at: iso(Date.now() - 3 * DAY), read_at: iso(Date.now() - 2 * DAY) }];
   const notifs = [
     { id: id(), client_id: 'c1', kind: 'not', title: 'Yeni seans notunuz eklendi', body: 'Geçen haftaki seansınızın çıkarımları portalınızda.', created_at: iso(Date.now() - 7 * DAY), read_at: null },
@@ -240,6 +242,17 @@ function demoApi() {
     async getSettings() { return clone(settings); }, async saveSettings(s) { Object.assign(settings, s); },
     async listClients() { return clone(clients); },
     async setClientFee(cid, fee) { clients.find(c => c.id === cid).fee = fee; },
+    async addPendingClient(name, email, phone) { const e = (email || '').trim().toLowerCase() || null;
+      if (e && clients.some(c => (c.email || '').toLowerCase() === e)) throw new Error('Bu e-posta adresiyle kayıtlı bir danışan zaten var.');
+      const c = { id: id(), role: 'client', full_name: name.trim(), email: e, phone: (phone || '').trim() || null, fee: null, pending: true }; clients.push(c); return c.id; },
+    async setPendingEmail(cid, email) { const e = (email || '').trim().toLowerCase() || null;
+      if (e && clients.some(c => c.id !== cid && (c.email || '').toLowerCase() === e)) throw new Error('Bu e-posta adresiyle kayıtlı bir danışan zaten var. Gerekirse “Hesapla eşleştir” bölümünü kullanın.');
+      clients.find(c => c.id === cid).email = e; },
+    async mergeClients(pid, rid) { const p = clients.find(c => c.id === pid), r = clients.find(c => c.id === rid);
+      for (const arr of [appts, notes, notifs]) arr.forEach(x => { if (x.client_id === pid) x.client_id = rid; });
+      r.full_name = r.full_name || p.full_name; r.phone = r.phone || p.phone; r.fee = r.fee ?? p.fee; r.session_interval_days = r.session_interval_days || p.session_interval_days;
+      if (p.last_session_date && (!r.last_session_date || p.last_session_date > r.last_session_date)) r.last_session_date = p.last_session_date;
+      clients.splice(clients.indexOf(p), 1); },
     async setClientFreq(cid, days, last) { const c = clients.find(x => x.id === cid); c.session_interval_days = days; c.last_session_date = last; },
     async listAppointments() { return clone(role === 'therapist' ? appts : appts.filter(a => a.client_id === meC().id)); },
     async busySlots() { return clone(appts.filter(a => ['pending', 'confirmed'].includes(a.status)).map(a => ({ starts_at: a.starts_at, duration_min: a.duration_min }))); },
@@ -260,6 +273,7 @@ function demoApi() {
         } else if (p.status === 'cancelled') mailNote('Psikoloğa iptal e-postası gider.'); } },
     async listNotes() { return clone((role === 'therapist' ? notes : notes.filter(x => x.client_id === meC().id)).sort((a, b) => b.session_date.localeCompare(a.session_date))); },
     async saveNote(x) { if (x.id) Object.assign(notes.find(y => y.id === x.id), x);
+      else if (clients.find(c => c.id === x.client_id)?.pending) notes.push({ ...x, id: id(), created_at: iso(Date.now()), read_at: null });
       else { notes.push({ ...x, id: id(), created_at: iso(Date.now()), read_at: null }); notify(x.client_id, 'not', 'Yeni seans notunuz eklendi', fShort.format(dateOfYmd(x.session_date)) + ' tarihli seansınızın çıkarımları portalınızda.'); mailNote('Danışana “yeni notunuz portalda” e-postası gider (içerik e-postaya yazılmaz).'); } },
     async deleteNote(nid) { notes.splice(notes.findIndex(y => y.id === nid), 1); },
     async markNoteRead(nid) { const x = notes.find(y => y.id === nid); if (x && !x.read_at) x.read_at = iso(Date.now()); },
@@ -293,6 +307,9 @@ async function supaApi() {
     async saveSettings(s) { const { id, updated_at, ...rest } = s; ok(await sb.from('settings').update({ ...rest, updated_at: new Date().toISOString() }).eq('id', 1)); },
     async listClients() { return ok(await sb.from('profiles').select('*').eq('role', 'client').order('full_name')); },
     async setClientFee(cid, fee) { ok(await sb.from('profiles').update({ fee }).eq('id', cid)); },
+    async addPendingClient(name, email, phone) { return ok(await sb.rpc('add_pending_client', { p_name: name, p_email: email || null, p_phone: phone || null })); },
+    async setPendingEmail(cid, email) { ok(await sb.rpc('set_pending_email', { p_id: cid, p_email: email || null })); },
+    async mergeClients(pid, rid) { ok(await sb.rpc('merge_clients', { p_pending: pid, p_real: rid })); },
     async setClientFreq(cid, days, last) { ok(await sb.from('profiles').update({ session_interval_days: days, last_session_date: last, freq_reminded_for: null }).eq('id', cid)); },
     async listAppointments() { return ok(await sb.from('appointments').select('*').order('starts_at')); },
     async busySlots(from, to) { return ok(await sb.rpc('busy_slots', { p_from: from, p_to: to })); },
@@ -480,7 +497,7 @@ function tAgenda() {
       ${past ? `<button data-act="setStatus" data-s="completed" data-id="${esc(a.id)}">Tamamlandı</button><button data-act="setStatus" data-s="no_show" data-id="${esc(a.id)}">Gelmedi</button>`
         : `${w ? `<a class="btn" href="${esc(w)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button data-act="cancelT" data-id="${esc(a.id)}">İptal et</button>`}
       <button data-act="writeNote" data-c="${esc(a.client_id)}" data-a="${esc(a.id)}">Not yaz</button><button data-act="openClient" data-c="${esc(a.client_id)}">Dosya</button></div></li>`; };
-  const opts = S.clients.map(c => `<option value="${esc(c.id)}">${esc(c.full_name || c.email)}</option>`).join('');
+  const opts = S.clients.map(c => `<option value="${esc(c.id)}">${esc(c.full_name || c.email)}${c.pending ? ' (portala girmedi)' : ''}</option>`).join('');
   return `<div class="spread"><h2 style="margin:0">Ajanda</h2><button data-act="toggleNew">${S.showNew ? 'Formu kapat' : 'Randevu ekle'}</button></div>
     ${S.showNew ? `<form class="panel fade" data-form="newAppt" style="margin-bottom:20px"><p class="small muted">Danışanla konuştuğunuz bir randevuyu doğrudan onaylı olarak ekleyin. Danışana onay bildirimi ve e-postası gider.</p><div class="grid2f">
       <label>Danışan<select name="client_id" id="na-client" required>${opts}</select></label><label>Şekil<select name="mode" id="na-mode"><option value="yuz_yuze">Yüz yüze</option><option value="online">Online</option></select></label>
@@ -492,26 +509,39 @@ function tClients() {
   if (S.clientId) return clientFile(S.clientId);
   const q = (S.q || '').toLocaleLowerCase('tr');
   const rows = S.clients.filter(c => !q || (c.full_name || c.email || '').toLocaleLowerCase('tr').includes(q)).map(c => { const st = stats(c.id);
-    return `<tr class="click" data-act="openClient" data-c="${esc(c.id)}" tabindex="0"><td data-l="Danışan"><b>${esc(c.full_name || '(adı girilmedi)')}</b><br><span class="small muted">${esc(c.phone || c.email || '')}</span></td><td data-l="Son seans" class="nowrap">${st.lastAt ? esc(fShort.format(st.lastAt)) : '—'}</td><td data-l="Sonraki" class="nowrap">${st.next ? esc(fShort.format(new Date(st.next.starts_at))) + (st.next.status === 'pending' ? ' (talep)' : '') : '—'}</td><td data-l="Seans" class="num">${st.done.length}</td><td data-l="Sıklık">${esc(freqLabel(c.session_interval_days))}</td></tr>`; }).join('');
-  return `<div class="spread"><h2 style="margin:0">Danışanlar <span class="muted" style="font-size:18px">${S.clients.length}</span></h2><input id="q" type="search" placeholder="İsimle ara" value="${esc(S.q || '')}" style="max-width:260px" aria-label="Danışan ara"></div>
-    ${S.clients.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Danışan</th><th>Son seans</th><th>Sonraki</th><th class="num">Seans</th><th>Sıklık</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Henüz danışan yok. Danışanlarınız portal adresinden e-postalarıyla giriş yaptığında burada listelenir.</div>'}`;
+    return `<tr class="click" data-act="openClient" data-c="${esc(c.id)}" tabindex="0"><td data-l="Danışan"><b>${esc(c.full_name || '(adı girilmedi)')}</b>${c.pending ? ' <span class="chip c-wait">Portala girmedi</span>' : ''}<br><span class="small muted">${esc(c.phone || c.email || '')}</span></td><td data-l="Son seans" class="nowrap">${st.lastAt ? esc(fShort.format(st.lastAt)) : '—'}</td><td data-l="Sonraki" class="nowrap">${st.next ? esc(fShort.format(new Date(st.next.starts_at))) + (st.next.status === 'pending' ? ' (talep)' : '') : '—'}</td><td data-l="Seans" class="num">${st.done.length}</td><td data-l="Sıklık">${esc(freqLabel(c.session_interval_days))}</td></tr>`; }).join('');
+  return `<div class="spread"><h2 style="margin:0">Danışanlar <span class="muted" style="font-size:18px">${S.clients.length}</span></h2><div class="row"><input id="q" type="search" placeholder="İsimle ara" value="${esc(S.q || '')}" style="max-width:240px" aria-label="Danışan ara"><button data-act="toggleAddClient">${S.showAddClient ? 'Formu kapat' : 'Danışan ekle'}</button></div></div>
+    ${S.showAddClient ? `<form class="panel fade" data-form="addClient" style="margin-bottom:20px"><h3>Danışan ekle</h3><p class="small muted">Portala henüz girmemiş bir danışanınızı ekleyin; notlarını ve randevularını hemen girebilirsiniz. Danışan bu e-posta adresiyle portala ilk girdiğinde kayıt kendiliğinden onun hesabına bağlanır. E-postasını bilmiyorsanız boş bırakın; danışan portala girdikten sonra dosyasından elle eşleştirirsiniz.</p><div class="grid2f">
+      <label>Ad soyad<input name="name" id="ac-name" required autocomplete="off"></label><label>Telefon (isteğe bağlı)<input name="phone" id="ac-phone" type="tel" autocomplete="off"></label></div>
+      <label>E-posta (önerilir)<input name="email" id="ac-email" type="email" autocomplete="off" placeholder="danisan@ornek.com"></label>
+      <button class="primary">Danışanı ekle</button></form>` : ''}
+    ${S.clients.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Danışan</th><th>Son seans</th><th>Sonraki</th><th class="num">Seans</th><th>Sıklık</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Henüz danışan yok. Danışanlarınız portal adresinden e-postalarıyla giriş yaptığında burada listelenir. Portala henüz girmemiş danışanlarınızı “Danışan ekle” ile siz ekleyebilirsiniz.</div>'}`;
 }
 function clientFile(cid) {
   const c = cById(cid), st = stats(cid), notes = S.notes.filter(n => n.client_id === cid), wa = waLink(c.phone, `Merhaba ${(c.full_name || '').split(' ')[0]}, `);
   const hist = st.mine.slice().sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   return `<button class="link" data-act="closeClient">← Tüm danışanlar</button>
-  <div class="spread" style="margin-top:8px"><div><h2 style="margin:0">${esc(c.full_name || c.email)}</h2><p class="muted small">${esc(c.phone || '')}${c.phone && c.email ? ' · ' : ''}${esc(c.email || '')}${c.kvkk_consent_at ? ` · KVKK onayı ${esc(fShort.format(new Date(c.kvkk_consent_at)))}` : ''}</p></div>
+  <div class="spread" style="margin-top:8px"><div><h2 style="margin:0">${esc(c.full_name || c.email)}${c.pending ? ' <span class="chip c-wait">Portala girmedi</span>' : ''}</h2><p class="muted small">${esc(c.phone || '')}${c.phone && c.email ? ' · ' : ''}${esc(c.email || '')}${c.kvkk_consent_at ? ` · KVKK onayı ${esc(fShort.format(new Date(c.kvkk_consent_at)))}` : ''}</p></div>
     <div class="row">${wa ? `<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button class="primary" data-act="writeNote" data-c="${esc(cid)}">Yeni seans notu</button></div></div>
   <div class="kpis"><div class="kpi"><b>${st.done.length}</b><span>Tamamlanan seans</span></div><div class="kpi"><b>${st.lastAt ? esc(fShort.format(st.lastAt)) : '—'}</b><span>Son seans</span></div><div class="kpi"><b>${st.next ? esc(fShort.format(new Date(st.next.starts_at))) : '—'}</b><span>Sonraki seans</span></div><div class="kpi"><b style="font-size:20px;white-space:normal">${esc(freqLabel(c.session_interval_days))}</b><span>Seans sıklığı</span></div></div>
   ${S.draft && S.draft.client_id === cid ? noteEditor() : ''}
   <div class="cols"><section><h3 style="margin-bottom:10px">Seans notları</h3>${notes.length ? notes.map(n => noteCard(n, true)).join('') : '<div class="empty">Bu danışana henüz not eklenmedi.</div>'}</section>
-  <aside><form class="panel" data-form="freq" data-c="${esc(cid)}" style="margin-bottom:18px"><h3>Seans sıklığı ve son seans</h3><p class="small muted">Bir sonraki seans zamanı yaklaşınca danışana randevu alması için e-posta ve telefon bildirimi gider. Yaklaşan bir randevusu varsa hatırlatma gönderilmez.</p><label>Sıklık<select name="interval" id="freq">${FREQ.map(([v, l]) => `<option value="${v}" ${(+c.session_interval_days || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Son seans tarihi<input type="date" name="last" id="last-date" value="${st.lastAt ? ymdOf(st.lastAt) : ''}" max="${ymdOf(Date.now())}"></label><p class="small muted" style="margin-top:-6px">Portal öncesi seanslar için tarihi buradan girebilirsiniz. Portaldan daha yeni bir seans olursa en son tarih kullanılır.</p>${(() => { const nd = nextDue(cid, c.session_interval_days); return nd === 'upcoming' ? '<p class="small muted">Yaklaşan bir randevusu olduğu için şu an hatırlatma gerekmiyor.</p>' : nd ? `<p class="small">Önerilen sonraki seans: <b>${esc(fDay.format(nd))}</b></p>` : (c.session_interval_days ? '<p class="small muted">İlk seans tamamlanınca önerilen tarih burada görünür.</p>' : ''); })()}<button>Kaydet</button></form>
+  <aside>${c.pending ? pendingPanel(c) : ''}<form class="panel" data-form="freq" data-c="${esc(cid)}" style="margin-bottom:18px"><h3>Seans sıklığı ve son seans</h3><p class="small muted">Bir sonraki seans zamanı yaklaşınca danışana randevu alması için e-posta ve telefon bildirimi gider. Yaklaşan bir randevusu varsa hatırlatma gönderilmez.</p><label>Sıklık<select name="interval" id="freq">${FREQ.map(([v, l]) => `<option value="${v}" ${(+c.session_interval_days || 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label><label>Son seans tarihi<input type="date" name="last" id="last-date" value="${st.lastAt ? ymdOf(st.lastAt) : ''}" max="${ymdOf(Date.now())}"></label><p class="small muted" style="margin-top:-6px">Portal öncesi seanslar için tarihi buradan girebilirsiniz. Portaldan daha yeni bir seans olursa en son tarih kullanılır.</p>${(() => { const nd = nextDue(cid, c.session_interval_days); return nd === 'upcoming' ? '<p class="small muted">Yaklaşan bir randevusu olduğu için şu an hatırlatma gerekmiyor.</p>' : nd ? `<p class="small">Önerilen sonraki seans: <b>${esc(fDay.format(nd))}</b></p>` : (c.session_interval_days ? '<p class="small muted">İlk seans tamamlanınca önerilen tarih burada görünür.</p>' : ''); })()}<button>Kaydet</button></form>
   <div class="panel"><h3>Randevu geçmişi</h3>${hist.length ? `<ul class="list">${hist.map(a => `<li><div class="spread" style="margin:0"><span class="nowrap"><b>${esc(fShort.format(new Date(a.starts_at)))}</b> ${fTime.format(new Date(a.starts_at))}</span>${chip(a.status)}</div>
     <span class="small muted">${MODE[a.mode]}</span></li>`).join('')}</ul>` : '<p class="muted">Kayıt yok.</p>'}</div></aside></div>`;
 }
+function pendingPanel(c) {
+  const url = location.origin + location.pathname, reg = S.clients.filter(x => !x.pending && x.id !== c.id).sort((a, b) => (a.full_name || a.email || '').localeCompare(b.full_name || b.email || '', 'tr'));
+  const wa = waLink(c.phone, `Merhaba ${(c.full_name || '').split(' ')[0]}, randevularınızı ve seans notlarınızı artık buradan takip edebilirsiniz: ${url}${c.email ? ` Girişte ${c.email} adresinizi kullanın.` : ' Girişte e-posta adresinizi kullanın.'}`);
+  return `<div class="panel" style="margin-bottom:18px"><h3>Portala henüz girmedi</h3><p class="small muted">Bu danışan için not ve randevu girebilirsiniz. ${c.email ? `Danışan <b>${esc(c.email)}</b> adresiyle portala ilk girdiğinde bu kayıt kendiliğinden onun hesabına bağlanır.` : 'E-postasını eklerseniz, o adresle portala ilk girdiğinde kayıt kendiliğinden onun hesabına bağlanır.'}</p>
+    <form data-form="pendingEmail" data-c="${esc(c.id)}"><label>E-posta<input type="email" name="email" id="pe-email" value="${esc(c.email || '')}" placeholder="danisan@ornek.com" autocomplete="off"></label><button>E-postayı kaydet</button></form>
+    ${wa ? `<p style="margin-top:12px"><a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp ile portala davet et</a></p>` : ''}
+    <form data-form="mergeClient" data-c="${esc(c.id)}" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"><h3 style="font-size:16px">Hesapla eşleştir</h3><p class="small muted">Danışan farklı bir e-postayla portala girdiyse hesabını buradan seçin. Notlar ve randevular o hesaba taşınır.</p>
+      <label>Portaldaki hesap<select name="real" id="pm-real"><option value="">Seçin</option>${reg.map(x => `<option value="${esc(x.id)}">${esc(x.full_name || '(adı girilmedi)')} · ${esc(x.email || '')}</option>`).join('')}</select></label><button ${reg.length ? '' : 'disabled'}>Eşleştir</button></form></div>`;
+}
 function noteEditor() {
   const d = S.draft, c = cById(d.client_id), aps = stats(d.client_id).mine.filter(a => ['completed', 'confirmed', 'no_show'].includes(a.status)).sort((a, b) => b.starts_at.localeCompare(a.starts_at)).slice(0, 12);
-  return `<form class="panel fade" data-form="note" style="margin-bottom:24px"><h3>${d.id ? 'Notu düzenle' : 'Yeni seans notu'} · ${esc(c.full_name)}</h3><p class="small muted">Bu notu yalnızca ${esc(c.full_name)} görür. Kaydettiğinizde danışana bildirim gider; e-postada notun içeriği yer almaz.</p>
+  return `<form class="panel fade" data-form="note" style="margin-bottom:24px"><h3>${d.id ? 'Notu düzenle' : 'Yeni seans notu'} · ${esc(c.full_name)}</h3><p class="small muted">${c.pending ? `Bu notu yalnızca ${esc(c.full_name)} görür. Danışan henüz portala girmediği için şimdilik bildirim ya da e-posta gitmez; portala girdiğinde notlarını orada bulur.` : `Bu notu yalnızca ${esc(c.full_name)} görür. Kaydettiğinizde danışana bildirim gider; e-postada notun içeriği yer almaz.`}</p>
     <div class="grid2f"><label>Seans tarihi<input type="date" name="session_date" id="n-date" value="${esc(d.session_date)}" required></label>
     <label>İlgili seans<select name="appointment_id" id="n-appt"><option value="">Seçilmedi</option>${aps.map(a => `<option value="${esc(a.id)}" ${a.id === d.appointment_id ? 'selected' : ''}>${esc(when(a.starts_at))}</option>`).join('')}</select></label></div>
     <label>Başlık<input name="title" id="n-title" value="${esc(d.title)}" placeholder="Örn. Kaygıyla baş etme"></label>
@@ -658,6 +688,7 @@ const A = {
   cancelT: async d => { if (await ask('Randevu iptal edilsin mi?', 'Danışana iptal bildirimi ve e-postası gider. Saat yeniden boşa çıkar.', 'İptal et')) run(() => S.api.updateAppointment(d.id, { status: 'cancelled' }), 'Randevu iptal edildi.'); },
   cancelC: async d => { if (await ask('Randevu iptal edilsin mi?', 'Psikoloğunuza bilgi verilir. Bu işlem geri alınamaz; yeni bir saat talep edebilirsiniz.', 'İptal et')) run(() => S.api.updateAppointment(d.id, { status: 'cancelled' }), 'Randevunuz iptal edildi.'); },
   toggleNew: () => { S.showNew = !S.showNew; render(); },
+  toggleAddClient: () => { S.showAddClient = !S.showAddClient; render(); if (S.showAddClient) $('#ac-name')?.focus(); },
   openClient: d => { S.tab = 'danisanlar'; S.clientId = d.c; if (S.draft && S.draft.client_id !== d.c) S.draft = null; render(); scrollTo(0, 0); },
   closeClient: () => { S.clientId = null; S.draft = null; render(); },
   writeNote: d => { const ap = S.appts.find(a => a.id === d.a); const last = stats(d.c).done[0];
@@ -678,6 +709,12 @@ const FORMS = {
   otp: async f => { try { await S.api.verify(S.loginSent, f.code.value.trim()); await load(); } catch (e) { toast('Kod doğrulanamadı: ' + errMsg(e)); } },
   decline: f => { const msg = f.msg.value.trim(); S.declineId = null; run(() => S.api.updateAppointment(f.dataset.id, { status: 'declined', therapist_message: msg || null }), 'Talep reddedildi. Danışana bildirim gidecek.'); },
   newAppt: f => { const t = slotISO(f.d.value, f.t.value); S.showNew = false; run(() => S.api.createAppointment({ client_id: f.client_id.value, starts_at: t, mode: f.mode.value, status: 'confirmed' }), 'Randevu eklendi. Danışana onay bildirimi gidecek.'); },
+  addClient: f => { const name = f.name.value.trim(), email = f.email.value.trim(), phone = f.phone.value.trim(); if (!name) { toast('Danışanın adını ve soyadını yazın.'); return; }
+    run(async () => { const nid = await S.api.addPendingClient(name, email, phone); S.showAddClient = false; S.clientId = nid || null; }, email ? 'Danışan eklendi. Bu e-postayla portala girdiğinde kaydı kendiliğinden eşleşecek.' : 'Danışan eklendi. Portala girdikten sonra dosyasından eşleştirebilirsiniz.'); },
+  pendingEmail: f => run(() => S.api.setPendingEmail(f.dataset.c, f.email.value.trim()), f.email.value.trim() ? 'E-posta kaydedildi. Danışan bu adresle girdiğinde kaydı kendiliğinden eşleşecek.' : 'E-posta kaldırıldı.'),
+  mergeClient: async f => { const rid = f.real.value; if (!rid) { toast('Eşleştirilecek hesabı seçin.'); return; } const p = cById(f.dataset.c), r = cById(rid);
+    if (!await ask('Kayıtlar birleştirilsin mi?', `${p.full_name} adlı ön kayıttaki notlar ve randevular ${r.full_name || r.email} hesabına taşınacak ve ön kayıt silinecek. Bu işlem geri alınamaz.`, 'Eşleştir')) return;
+    run(async () => { await S.api.mergeClients(p.id, rid); S.clientId = rid; }, 'Kayıtlar eşleştirildi. Danışan notlarını artık kendi portalında görür.'); },
   freq: f => { const v = +f.interval.value || null, ld = f.elements.last.value || null; if (ld && ld > ymdOf(Date.now())) { toast('Son seans tarihi ileri bir tarih olamaz.'); return; } run(() => S.api.setClientFreq(f.dataset.c, v, ld), v ? 'Kaydedildi. Sonraki seans zamanı yaklaşınca danışana hatırlatma gidecek.' : 'Kaydedildi.'); },
   note: f => { const d = S.draft, pts = draftPoints(); if (!pts.length) { toast('En az bir madde yazın.'); return; }
     const body = { id: d.id, client_id: d.client_id, session_date: d.session_date, appointment_id: d.appointment_id || null, title: (d.title || '').trim() || 'Seans çıkarımları', points: pts, homework: (d.homework || '').trim() || null };
