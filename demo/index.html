@@ -175,6 +175,8 @@ const rel = t => { const d = +new Date(t) - Date.now(), a = Math.abs(d);
 const money = n => { if (n == null || n === '') return '—'; try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: S.settings?.currency || 'TRY', maximumFractionDigits: 0 }).format(+n); } catch { return (+n).toLocaleString('tr-TR') + ' ' + (S.settings?.currency || ''); } };
 const STATUS = { pending: 'Onay bekliyor', confirmed: 'Onaylandı', declined: 'Uygun değil', cancelled: 'İptal', completed: 'Tamamlandı', no_show: 'Gelmedi' };
 const MODE = { yuz_yuze: 'Yüz yüze', online: 'Online' };
+const CONSENT_DEFAULT = 'Seans saatimi seçerek iptal koşullarını kabul ediyorum. Seansa katılamayacaksam, seans saatinden en az {saat} saat önce portaldan randevumu iptal edeceğimi ya da psikoloğuma haber vereceğimi biliyorum. Seansa {saat} saatten az süre kala iptal etmem ya da haber vermeden seansa katılmamam iptal koşullarına aykırıdır; bu durumda seans ücretinin tamamını ödemekle yükümlü olduğumu kabul ediyorum.';
+const consentText = s => String((s && s.cancel_consent_text) || CONSENT_DEFAULT).split('{saat}').join(String((s && s.cancel_hours) || 24));
 const chip = st => `<span class="chip c-${esc(st)}">${esc(STATUS[st] || st)}</span>`;
 const WD = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const waLink = (phone, text) => { let d = String(phone || '').replace(/\D/g, ''); if (!d) return '';
@@ -492,6 +494,7 @@ function tRequests() {
       <p class="when">${esc(when(a.starts_at))}</p>
       <p class="muted small">${MODE[a.mode] || ''} · ${a.duration_min} dk · ${esc(rel(a.created_at))} talep edildi${st.done.length ? ` · ${st.done.length} seans geçmişi` : ''}</p>
       ${a.client_note ? `<blockquote>${esc(a.client_note)}</blockquote>` : ''}
+      ${a.cancel_policy_accepted_at ? `<p class="small" style="color:var(--ok);margin:0 0 10px">✓ İptal ve ücret koşullarını onayladı · ${esc(fStamp.format(new Date(a.cancel_policy_accepted_at)))}</p>` : ''}
       <div class="row"><button class="primary" data-act="approve" data-id="${esc(a.id)}">Onayla</button><button data-act="declineOpen" data-id="${esc(a.id)}">Reddet / başka saat öner</button></div>
       ${S.declineId === a.id ? `<form data-form="decline" data-id="${esc(a.id)}" style="margin-top:12px"><label>Danışana not (isteğe bağlı)<textarea name="msg" id="decline-msg" placeholder="Örn. Bu saat dolu, Perşembe 15:00 uygun olabilir."></textarea></label><div class="row"><button class="primary">Reddi gönder</button><button type="button" class="link" data-act="declineClose">Vazgeç</button></div></form>` : ''}
     </div></article>`; }).join('') : `<div class="empty">Bekleyen talep yok. Danışanlarınız portaldan boş saatlerinizi seçtiğinde talepler burada görünür.</div>`;
@@ -597,7 +600,8 @@ function tSettings() {
       <fieldset style="border:0;margin:0 0 14px;padding:0"><legend class="small" style="font-weight:600;margin-bottom:6px">Günlere göre görüşme şekli</legend><div class="grid2f">${[1, 2, 3, 4, 5, 6, 0].map(d => { const v = (s.online_only_days || []).includes(d) ? 'online' : (s.inperson_only_days || []).includes(d) ? 'yuz_yuze' : 'both';
         return `<label>${WD[d]}<select name="gm${d}" id="s-gm${d}"><option value="both" ${v === 'both' ? 'selected' : ''}>Her ikisi</option><option value="yuz_yuze" ${v === 'yuz_yuze' ? 'selected' : ''}>Yalnız yüz yüze</option><option value="online" ${v === 'online' ? 'selected' : ''}>Yalnız online</option></select></label>`; }).join('')}</div><p class="small muted" style="margin:6px 0 0">Danışan, bir gün için kapattığınız görüşme şeklini seçemez. Yüz yüze son başlangıç saatini boş bırakırsanız yüz yüze seanslar tüm saatlerde açık olur.</p></fieldset>
       <label>İptal politikası<textarea name="cancel_policy" id="s-pol" rows="3">${esc(s.cancel_policy)}</textarea></label>
-      <label>Danışan onay metni (KVKK açık rıza)<textarea name="kvkk_text" id="s-kvkk" rows="4">${esc(s.kvkk_text)}</textarea></label></div></section>
+      <label>Danışan onay metni (KVKK açık rıza)<textarea name="kvkk_text" id="s-kvkk" rows="4">${esc(s.kvkk_text)}</textarea></label>
+      <label>Randevu onay metni (iptal ve ücret)<textarea name="cancel_consent_text" id="s-ccons" rows="5">${esc(s.cancel_consent_text || CONSENT_DEFAULT)}</textarea></label><p class="small muted" style="margin-top:-6px">Danışan saat seçtikten sonra bu metni görür ve onaylamadan talep gönderemez. {saat} yazan yere “Uygulamadan iptal için son saat” değeri gelir.</p></div></section>
     <aside><div class="panel"><h3>Muayenehane bilgileri</h3>
       <label>Muayenehane adı<input name="practice_name" id="s-pn" value="${esc(s.practice_name)}"></label>
       <label>Ad soyad<input name="therapist_name" id="s-tn" value="${esc(s.therapist_name)}"></label>
@@ -647,6 +651,7 @@ function cBook() {
       <p class="small muted">${s.session_minutes} dakika</p>
       <p class="small" style="margin:0 0 12px">Görüşme şekli: <b>${esc(MODE[p.mode])}</b></p><input type="hidden" name="mode" id="r-mode" value="${esc(p.mode)}">
       <label>Not (isteğe bağlı)<textarea name="client_note" id="r-note" rows="3" placeholder="Psikoloğunuza iletmek istediğiniz kısa bir not">${esc(p.note)}</textarea></label>
+      ${p.slot ? `<div class="panel" style="padding:14px 16px;margin:0 0 14px;background:var(--bg);border:1px solid var(--line)"><p class="small" style="font-weight:600;margin:0 0 8px">İptal ve ücret onayı</p><p class="small" style="margin:0 0 10px">${esc(consentText(s))}</p><label class="check" style="margin:0"><input type="checkbox" name="agree" id="r-agree" ${p.agree ? 'checked' : ''} required> <span class="small"><b>Okudum, kabul ediyorum.</b></span></label></div>` : ''}
       <button class="primary" ${p.slot ? '' : 'disabled'} style="width:100%">Randevu talebi gönder</button>
       ${s.cancel_policy ? `<p class="small muted" style="margin-top:12px">${esc(s.cancel_policy)}</p>` : ''}</form></aside></div>`;
 }
@@ -730,7 +735,7 @@ const A = {
   delNote: async d => { if (await ask('Not silinsin mi?', 'Not danışanın portalından da kaldırılır. Bu işlem geri alınamaz.', 'Sil')) run(() => S.api.deleteNote(d.id), 'Not silindi.'); },
   pickDay: d => { S.pick.day = d.d; S.pick.slot = null; render(); },
   pickMode: d => { S.pick.mode = d.m; render(); },
-  pickSlot: d => { S.pick.slot = d.t; render(); },
+  pickSlot: d => { if (S.pick.slot !== d.t) S.pick.agree = false; S.pick.slot = d.t; render(); },
   paid: (d, el) => run(() => S.api.updateAppointment(d.id, { paid: el.checked }), el.checked ? 'Ödeme kaydedildi.' : 'Ödeme kaldırıldı.')
 };
 const csv = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -756,13 +761,13 @@ const FORMS = {
     const bl = csv(f.elements.blocked.value); if (bl.some(x => !/^\d{4}-\d{2}-\d{2}$/.test(x))) { toast('Kapalı günleri YYYY-AA-GG biçiminde yazın.'); return; }
     const el = k => f.elements[k].value, num = k => el(k) === '' ? null : +el(k);
     const s = { ...S.settings, weekly_hours: wh, blocked_dates: bl, session_minutes: num('session_minutes') || 50, break_minutes: Math.min(120, Math.max(0, num('break_minutes') || 0)), inperson_last_start: el('inperson_last_start') || null, online_only_days: [0, 1, 2, 3, 4, 5, 6].filter(d => f.elements['gm' + d].value === 'online'), inperson_only_days: [0, 1, 2, 3, 4, 5, 6].filter(d => f.elements['gm' + d].value === 'yuz_yuze'), horizon_days: num('horizon_days') || 21, min_notice_hours: num('min_notice_hours') || 0, cancel_hours: num('cancel_hours') || 0,
-      reminder_hours: csv(el('reminder_hours')).map(Number).filter(n => n > 0), cancel_policy: el('cancel_policy').trim(), kvkk_text: el('kvkk_text').trim() };
+      reminder_hours: csv(el('reminder_hours')).map(Number).filter(n => n > 0), cancel_policy: el('cancel_policy').trim(), kvkk_text: el('kvkk_text').trim(), cancel_consent_text: el('cancel_consent_text').trim() || null };
     for (const k of ['practice_name', 'therapist_name', 'title', 'phone', 'email', 'address', 'online_link']) s[k] = el(k).trim();
     run(() => S.api.saveSettings(s), 'Ayarlar kaydedildi.'); },
   onboard: f => run(() => S.api.saveProfile({ full_name: f.full_name.value.trim(), phone: f.phone.value.trim(), kvkk_consent_at: new Date().toISOString() }), 'Hoş geldiniz!'),
   profile: f => run(() => S.api.saveProfile({ full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }), 'Bilgileriniz kaydedildi.'),
-  request: f => { const p = S.pick; if (!p.slot) return;
-    run(async () => { await S.api.requestAppointment({ starts_at: p.slot, mode: f.mode.value, client_note: f.client_note.value.trim() || null }); S.pick = { day: p.day, slot: null, mode: 'yuz_yuze', note: '' }; S.tab = 'randevularim'; }, 'Talebiniz iletildi. Onaylandığında bildirim ve e-posta alacaksınız.'); }
+  request: f => { const p = S.pick; if (!p.slot) return; if (!f.agree || !f.agree.checked) { toast('Talep göndermek için iptal ve ücret koşullarını onaylayın.'); return; }
+    run(async () => { await S.api.requestAppointment({ starts_at: p.slot, mode: f.mode.value, client_note: f.client_note.value.trim() || null, cancel_policy_accepted_at: new Date().toISOString() }); S.pick = { day: p.day, slot: null, mode: p.mode, note: '', agree: false }; S.tab = 'randevularim'; }, 'Talebiniz iletildi. Onaylandığında bildirim ve e-posta alacaksınız.'); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   if (b.type === 'checkbox') { A[b.dataset.act]?.(b.dataset, b); return; } A[b.dataset.act]?.(b.dataset, b, e); });
@@ -770,7 +775,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.ma
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; FORMS[f.dataset.form]?.(f); });
 document.addEventListener('input', e => { const t = e.target;
   if (t.id === 'q') { S.q = t.value; const pos = t.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }
-  if (t.id === 'r-note') S.pick.note = t.value; if (t.id === 'r-mode') S.pick.mode = t.value;
+  if (t.id === 'r-note') S.pick.note = t.value; if (t.id === 'r-agree') S.pick.agree = t.checked; if (t.id === 'r-mode') S.pick.mode = t.value;
   if (S.draft && t.closest('form[data-form=note]')) { const k = { 'n-date': 'session_date', 'n-appt': 'appointment_id', 'n-title': 'title', 'n-points': 'points', 'n-hw': 'homework' }[t.id]; if (k) { S.draft[k] = t.value; $('#n-prev').innerHTML = previewHTML(); } } });
 document.addEventListener('change', e => { const t = e.target; if (t.id === 'r-mode') S.pick.mode = t.value; if (t.id === 'n-appt' && S.draft) { S.draft.appointment_id = t.value; const a = S.appts.find(x => x.id === t.value); if (a) { S.draft.session_date = ymdOf(a.starts_at); $('#n-date').value = S.draft.session_date; $('#n-prev').innerHTML = previewHTML(); } } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S.loaded) load(true); });
