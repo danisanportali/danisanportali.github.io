@@ -224,7 +224,9 @@ function demoApi() {
     A('c2', at(4, '11:00'), 'pending', { mode: 'online', client_note: 'Mümkünse online olsun, o hafta şehir dışındayım.', created_at: iso(Date.now() - 3 * HOUR) }),
     A('c3', at(1, '16:00'), 'pending', { client_note: 'İlk kez görüşeceğiz, uyku sorunlarım için destek almak istiyorum.', created_at: iso(Date.now() - 40 * 60000) }),
     A('c4', at(-6, '10:00'), 'completed', { paid: false }), A('c4', at(-1, '15:00'), 'confirmed'),
-    A('c4', at(1, '10:00'), 'confirmed', { mode: 'online' })];
+    A('c4', at(1, '10:00'), 'confirmed', { mode: 'online' }),
+    A('c1', at(-28, '14:00'), 'completed'), A('c1', at(-35, '14:00'), 'completed'), A('c2', at(-17, '11:00'), 'completed', { mode: 'online' }), A('c2', at(-24, '11:00'), 'completed', { mode: 'online' }),
+    A('c4', at(-13, '10:00'), 'completed', { mode: 'online' }), A('c4', at(-20, '10:00'), 'completed')];
   const notes = [
     { id: id(), client_id: 'c1', session_date: addDays(today, -14), title: 'İlk değerlendirmenin özeti', points: ['Başvuru nedenin: son altı aydır artan kaygı ve uykuya dalmada güçlük.', 'Destek sistemin: yakın bir arkadaşın ve kız kardeşin; aile ile iletişim zaman zaman zorlayıcı.', 'Ortak hedeflerimiz: kaygıyı erken fark etmek ve yönetmek, uyku düzenini oturtmak, iş ile özel yaşam arasındaki sınırı netleştirmek.', 'Haftada bir, 50 dakikalık seanslarla ilerlemeye karar verdik.'], homework: '', created_at: iso(Date.now() - 14 * DAY), read_at: iso(Date.now() - 13 * DAY) },
     { id: id(), client_id: 'c1', session_date: addDays(today, -7), title: 'Kaygıyla baş etme ve uyku', points: ['Toplantılardan önce yoğunlaşan kaygıyı konuştuk; çarpıntı ve mide sıkışmasını artık erken fark edebiliyorsun.', 'Kaygı anında düşünceyle tartışmak yerine önce nefesi yavaşlatmanın (4 saniye al, 6 saniye ver) işe yaradığını gördük.', 'Uykuya geçişi zorlaştıran “yatakta plan yapma” alışkanlığını fark ettik.', 'Eleştirel iç sesin sıklıkla “yetersizim” temasına döndüğünü birlikte not ettik.'], homework: 'Yatmadan 30 dakika önce ekranı bırak; aklına gelen işleri kâğıda yazıp kenara koy. Hafta boyunca kaygı anlarını 0–10 arasında puanlayıp kısa not al.', created_at: iso(Date.now() - 7 * DAY), read_at: null },
@@ -235,9 +237,12 @@ function demoApi() {
     { id: id(), client_id: 'c1', title: '4-6 nefes egzersizi', details: 'Günde iki kez, üç dakika: 4 saniye nefes alın, 6 saniye verin.', due_date: addDays(today, -7), done_at: iso(Date.now() - 8 * DAY), client_reply: 'Sabahları daha kolay oldu, akşam unuttuğum günler oldu.', read_at: iso(Date.now() - 13 * DAY), created_at: iso(Date.now() - 14 * DAY) },
     { id: id(), client_id: 'c2', title: 'Küçük bir “hayır” denemesi', details: 'Bu hafta küçük bir talebe nazikçe “bu hafta yetişemem” deyin ve nasıl hissettirdiğini yazın.', due_date: addDays(today, 4), done_at: iso(Date.now() - DAY), client_reply: 'Çok zor geldi ama dedim, sonrasında rahatladım.', read_at: iso(Date.now() - 2 * DAY), created_at: iso(Date.now() - 3 * DAY) }];
   const doneOf = cid => appts.filter(a => a.client_id === cid && a.status === 'completed').sort((a, b) => b.starts_at.localeCompare(a.starts_at));
+  const FB = (a, g, an, ng, comment = null) => ({ id: id(), appointment_id: a.id, client_id: a.client_id, ratings: { genel: g, anlasilma: an, olumsuz: ng }, comment, created_at: iso(+new Date(a.starts_at) + 3 * HOUR) });
+  const [e1, e2, e3, e4] = doneOf('c1').slice(1), [m1, m2, m3, m4] = doneOf('c2'), [, k1, k2] = doneOf('c4');
   const feedback = [
-    { id: id(), appointment_id: doneOf('c1')[1].id, client_id: 'c1', ratings: { genel: 5, anlasilma: 5, fayda: 4 }, comment: 'Nefes egzersizini öğrenmek çok iyi geldi.', created_at: iso(Date.now() - 13 * DAY) },
-    { id: id(), appointment_id: doneOf('c2')[0].id, client_id: 'c2', ratings: { genel: 4, anlasilma: 4, fayda: 5 }, comment: 'Sınır koyma konusunu konuşmak rahatlattı.', created_at: iso(Date.now() - 2 * DAY) }];
+    FB(m1, 4, 4, 1, 'Sınır koyma konusunu konuşmak rahatlattı.'), FB(e1, 5, 5, 1, 'Nefes egzersizini öğrenmek çok iyi geldi.'), FB(m2, 5, 5, 1, 'Teşekkürler, çok iyi geldi.'),
+    FB(k1, 3, 4, 2, 'Seans biraz kısa geldi, acele ettik gibi hissettim.'), FB(m3, 3, 3, 2, 'İnternet bağlantısı iki kez koptu, biraz bölündü.'), FB(e2, 4, 5, 1),
+    FB(k2, 4, 5, 1), FB(m4, 4, 4, 1), FB(e3, 4, 5, 1, 'Konuşmak rahatlattı ama bu hafta ne yapacağımı tam bilemedim.'), FB(e4, 4, 4, 1)].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const notifs = [
     { id: id(), client_id: 'c1', kind: 'not', title: 'Yeni seans notunuz eklendi', body: 'Geçen haftaki seansınızın çıkarımları portalınızda.', created_at: iso(Date.now() - 7 * DAY), read_at: null },
     { id: id(), client_id: 'c1', kind: 'onay', title: 'Randevunuz onaylandı', body: when(at(2, '14:00')) + ' seansınız onaylandı.', created_at: iso(Date.now() - 2 * DAY), read_at: null }];
@@ -416,7 +421,7 @@ const unreadNotes = () => S.notes.filter(n => !n.read_at).length;
 const unreadHw = () => S.hw.filter(h => !h.read_at).length;
 const unreadNotifs = () => S.notifs.filter(n => !n.read_at).length;
 function tabsFor() {
-  return isT() ? [['talepler', 'Talepler', pending().length], ['ajanda', 'Ajanda'], ['danisanlar', 'Danışanlar'], ['ayarlar', 'Ayarlar']]
+  return isT() ? [['talepler', 'Talepler', pending().length], ['ajanda', 'Ajanda'], ['danisanlar', 'Danışanlar'], ['geribildirim', 'Geri bildirim'], ['ayarlar', 'Ayarlar']]
     : [['randevu', 'Randevu al'], ['randevularim', 'Randevularım'], ['notlar', 'Seans notlarım', unreadNotes()], ['odevler', 'Ödevlerim', unreadHw()], ['bildirimler', 'Bildirimler', unreadNotifs()], ['hesap', 'Hesabım']];
 }
 function freeSlots(mode) {
@@ -485,7 +490,7 @@ function renderShell() {
 function render() {
   renderShell();
   if (!isT() && !S.api.preview && (!S.me.full_name || !S.me.kvkk_consent_at)) { $('#app').innerHTML = viewOnboard(); return; }
-  const v = { talepler: tRequests, ajanda: tAgenda, danisanlar: tClients, ayarlar: tSettings, randevu: cBook, randevularim: cMine, notlar: cNotes, odevler: cHomework, bildirimler: cNotifs, hesap: cAccount }[S.tab];
+  const v = { talepler: tRequests, ajanda: tAgenda, danisanlar: tClients, geribildirim: tInsights, ayarlar: tSettings, randevu: cBook, randevularim: cMine, notlar: cNotes, odevler: cHomework, bildirimler: cNotifs, hesap: cAccount }[S.tab];
   $('#app').innerHTML = previewBar() + (isT() ? kpis() : (S.api.preview ? '' : pushNudge()) + fbCard() + nextCard()) + v();
   if (S.tab === 'notlar') markNotesRead();
   if (S.tab === 'odevler' && unreadHw()) S.api.markHomeworkRead().then(() => setTimeout(() => { S.hw.forEach(h => h.read_at = h.read_at || new Date().toISOString()); renderShell(); }, 2500)).catch(console.error);
@@ -757,21 +762,79 @@ function cHomework() {
     ${open.length ? open.map(card).join('') : '<div class="empty">Şu an bekleyen ödeviniz yok.</div>'}
     ${done.length ? `<h2 style="margin-top:32px">Yapılanlar</h2>${done.map(card).join('')}` : ''}`;
 }
-const FBQ = [['genel', 'Bu seans genel olarak nasıldı?', 'Genel'], ['anlasilma', 'Kendinizi anlaşılmış hissettiniz mi?', 'Anlaşılma'], ['fayda', 'Seans işinize yaradı mı?', 'Fayda']];
+const FBQ = [['genel', 'Bu seans genel olarak nasıldı?', 'Genel'], ['anlasilma', 'Kendinizi anlaşılmış hissettiniz mi?', 'Anlaşılma']];
+const FBNEG = ['olumsuz', 'Seansta sizi rahatsız eden ya da olumsuz bir şey yaşadınız mı?', [[1, 'Hayır'], [2, 'Biraz'], [3, 'Evet']]];
+const negLabel = v => ({ 1: 'Hayır', 2: 'Biraz', 3: 'Evet' })[+v] || '–';
 function fbTarget() { const done = new Set(S.fb.map(f => f.appointment_id));
   return S.appts.filter(a => a.status === 'completed' && Date.now() - +new Date(a.starts_at) < 10 * DAY && !done.has(a.id) && !S.fbSkip[a.id]).sort((a, b) => b.starts_at.localeCompare(a.starts_at))[0] || null; }
 function fbCard() { const a = fbTarget(); if (!a) return '';
-  return `<form class="panel fade" data-form="feedback" data-id="${esc(a.id)}" style="margin-bottom:18px"><h3 style="margin:0">Seansınız nasıldı?</h3><p class="small muted" style="margin:4px 0 14px">${esc(when(a.starts_at))} seansı · Bir dakikanızı alır. Yanıtlarınızı yalnızca ${esc(S.settings.therapist_name || 'psikoloğunuz')} görür. 1 = hiç, 5 = çok.</p>
+  return `<form class="panel fade" data-form="feedback" data-id="${esc(a.id)}" style="margin-bottom:18px"><h3 style="margin:0">Seansınız nasıldı?</h3><p class="small muted" style="margin:4px 0 14px">${esc(when(a.starts_at))} seansı · Bir dakikanızı alır. Yanıtlarınızı yalnızca ${esc(S.settings.therapist_name || 'psikoloğunuz')} görür. İlk iki soruda 1 = hiç, 5 = çok.</p>
   ${FBQ.map(([k, q]) => `<fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;margin-bottom:8px;padding:0">${esc(q)}</legend><div class="row" style="gap:8px">${[1, 2, 3, 4, 5].map(n => `<label class="rate"><input type="radio" name="${k}" value="${n}" required><span>${n}</span></label>`).join('')}</div></fieldset>`).join('')}
-  <label>Eklemek istedikleriniz (isteğe bağlı)<textarea name="comment" id="fb-comment" rows="3" maxlength="3000" placeholder="Seansla ilgili düşünceleriniz, bir sonraki seansta konuşmak istedikleriniz…"></textarea></label>
+  <fieldset style="border:0;padding:0;margin:0 0 14px"><legend style="font-weight:600;margin-bottom:8px;padding:0">${esc(FBNEG[1])}</legend><div class="row" style="gap:8px">${FBNEG[2].map(([v, l]) => `<label class="rate"><input type="radio" name="${FBNEG[0]}" value="${v}" required><span style="padding:0 18px">${l}</span></label>`).join('')}</div></fieldset>
+  <label>Eklemek istedikleriniz (isteğe bağlı)<textarea name="comment" id="fb-comment" rows="3" maxlength="3000" placeholder="Seansla ilgili düşünceleriniz; olumsuz bir şey yaşadıysanız ne olduğunu da yazabilirsiniz…"></textarea></label>
   <div class="row"><button class="primary">Gönder</button><button type="button" class="link" data-act="fbSkip" data-id="${esc(a.id)}">Şimdi değil</button></div></form>`; }
-const fbScores = f => FBQ.map(([k, , l]) => `${l} <b>${esc(f.ratings?.[k] ?? '–')}</b>/5`).join(' · ');
+const fbScores = f => FBQ.map(([k, , l]) => `${l} <b>${esc(f.ratings?.[k] ?? '–')}</b>/5`).join(' · ') + (f.ratings?.olumsuz ? ` · Olumsuz deneyim <b${+f.ratings.olumsuz >= 2 ? ' style="color:var(--warn)"' : ''}>${negLabel(f.ratings.olumsuz)}</b>` : '');
 function fbItem(f, withName) { const a = S.appts.find(x => x.id === f.appointment_id);
   return `<li>${withName ? `<button class="link" data-act="openClient" data-c="${esc(f.client_id)}">${esc(cById(f.client_id).full_name || 'Danışan')}</button> · ` : ''}<span class="small muted">${a ? esc(fShort.format(new Date(a.starts_at))) + ' seansı' : esc(fShort.format(new Date(f.created_at)))}</span><br><span class="small">${fbScores(f)}</span>${f.comment ? `<br><span class="small">“${esc(withName && f.comment.length > 120 ? f.comment.slice(0, 120) + '…' : f.comment)}”</span>` : ''}</li>`; }
 function fbRecent() { const r = S.fb.filter(f => Date.now() - +new Date(f.created_at) < 14 * DAY).slice(0, 6);
-  return r.length ? `<div class="panel" style="margin-top:18px"><h3>Son geri bildirimler</h3><ul class="list">${r.map(f => fbItem(f, true)).join('')}</ul></div>` : ''; }
+  return r.length ? `<div class="panel" style="margin-top:18px"><div class="spread" style="margin:0"><h3 style="margin:0">Son geri bildirimler</h3><button class="link" data-act="tab" data-t="geribildirim">Özet ve öneriler</button></div><ul class="list">${r.map(f => fbItem(f, true)).join('')}</ul></div>` : ''; }
 function fbPanel(cid) { const r = S.fb.filter(f => f.client_id === cid);
   return `<div class="panel" style="margin-bottom:18px"><h3>Seans geri bildirimleri</h3>${r.length ? `<ul class="list">${r.map(f => fbItem(f, false)).join('')}</ul>` : '<p class="small muted">Henüz geri bildirim yok. Bir seansı “Tamamlandı” işaretlediğinizde danışana kısa bir form gider.</p>'}</div>`; }
+const FBTIPS = {
+  genel: { strong: 'Danışanlarınız seanslardan genel olarak memnun ayrılıyor.', weak: 'Genel memnuniyet diğer alanlara göre daha düşük kalıyor.',
+    tips: ['Seansın başında o günün gündemini danışanla birlikte belirleyin.', 'Son birkaç dakikada “Bugün nasıl geçti, bir dahakine neyi farklı yapalım?” diye sorun.', 'Seans saatine ve süresine sadık kalın; gecikme ve acele genel memnuniyeti düşürebilir.'] },
+  anlasilma: { strong: 'Danışanlarınız kendini anlaşılmış hissediyor; güven ilişkisi güçlü görünüyor.', weak: 'Danışanlar kendini her zaman yeterince anlaşılmış hissetmiyor olabilir.',
+    tips: ['Önemli noktalarda duyduğunuzu kendi cümlelerinizle özetleyip “Doğru anlamış mıyım?” diye kontrol edin.', 'Çözüme geçmeden önce duyguyu adlandırmaya ve yansıtmaya biraz daha zaman ayırın.', 'Danışanın kendi kelimelerini kullanın, teknik terimleri sadeleştirin.'] },
+  olumsuz: { tips: ['Olumsuz deneyim bildirilen seanslarda bir sonraki görüşmenin başında konuyu nazikçe açın.', 'Zorlayıcı konulara geçmeden önce danışanın hazır olup olmadığını sorun; seans içinde “Şu an nasılsınız?” diye kontrol edin.', 'Seansın sonunda “Bugün sizi rahatsız eden bir şey oldu mu?” diye sorarak danışana söz hakkı tanıyın.'] } };
+const FBTHEMES = [['Rahatlama, iyi gelme', /rahatla|iyi geld|hafifle|ferahla|huzur/], ['Teşekkür ve memnuniyet', /teşekkür|memnun|harika|çok iyi|çok güzel/], ['Süre ve acele', /kısa|süre|zaman|yetiş|acele|geç kal|bekle/],
+  ['Online bağlantı', /bağlantı|internet|kamera|görüntü|donma|kopt|ses gel/], ['Ödev ve egzersiz', /ödev|egzersiz|alıştırma|günlü/], ['Ne yapacağını bilememe', /bilemedim|bilmiyorum|ne yapaca|nasıl uygula/], ['Anlaşılmama', /anlaşılmad|anlamad|dinlenmed|yargıla/]];
+const f1 = v => v == null ? '–' : v.toFixed(1).replace('.', ',');
+function tInsights() {
+  const all = S.fb, n = all.length, now = Date.now();
+  const avg = (arr, k) => { const v = arr.map(f => +(f.ratings || {})[k]).filter(x => x >= 1 && x <= 5); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const head = `<h2>Geri bildirim özeti</h2><p class="muted">Danışanlarınızın seans sonrası verdiği puanlar ve yorumlardan otomatik çıkarılır. Yanıt sayısı arttıkça sonuçlar daha güvenilir olur.</p>`;
+  if (!n) return head + '<div class="empty">Henüz geri bildirim yok. Seansları “Tamamlandı” olarak işaretledikçe danışanlarınıza kısa bir form gider; yanıtlar geldikçe güçlü yanlarınızı ve gelişime açık alanlarınızı burada göreceksiniz.</div>';
+  const age = f => now - +new Date(f.created_at), last30 = all.filter(f => age(f) < 30 * DAY), prev30 = all.filter(f => age(f) >= 30 * DAY && age(f) < 60 * DAY);
+  const dims = FBQ.map(([k, q, l]) => ({ k, q, l, a: avg(all, k), a30: avg(last30, k), p30: avg(prev30, k) })).filter(d => d.a != null);
+  const byA = [...dims].sort((x, y) => y.a - x.a), top = byA[0], low = byA[byA.length - 1], enough = n >= 3;
+  const strong = enough ? dims.filter(d => d.a >= 4.3 || (d === top && d.a >= 4)) : [];
+  const weak = enough ? dims.filter(d => !strong.includes(d) && (d.a < 4 || (d === low && top.a - d.a >= 0.4))) : [];
+  const done90 = S.appts.filter(a => a.status === 'completed' && now - +new Date(a.starts_at) < 90 * DAY).length, fb90 = all.filter(f => age(f) < 90 * DAY).length;
+  const apOf = f => S.appts.find(a => a.id === f.appointment_id), hourOf = f => { const a = apOf(f); return a ? +F({ hour: '2-digit', hourCycle: 'h23' }).format(new Date(a.starts_at)) : null; };
+  const grp = (pred) => avg(all.filter(pred), 'genel'), cnt = pred => all.filter(pred).length;
+  const notes = [];
+  const negV = all.map(f => +(f.ratings || {}).olumsuz).filter(x => x >= 1 && x <= 3), negN = negV.filter(x => x >= 2).length, negRate = negV.length ? negN / negV.length : null;
+  if (negV.length >= 3 && negN === 0) notes.push(['strong', 'Danışanlarınızın hiçbiri seansta olumsuz bir deneyim yaşadığını belirtmedi.']);
+  if (negV.length && negN && (negRate >= 0.15 || negV.filter(x => x === 3).length)) notes.push(['neg', `${negV.length} yanıtın ${negN} tanesinde (%${Math.round(negRate * 100)}) danışan seansta olumsuz bir şey yaşadığını belirtti.`]);
+  const on = f => apOf(f)?.mode === 'online', ip = f => apOf(f)?.mode === 'yuz_yuze';
+  if (cnt(on) >= 2 && cnt(ip) >= 2) { const o = grp(on), y = grp(ip);
+    if (y - o >= 0.5) notes.push(['weak', `Online seanslarınız yüz yüze seanslara göre daha düşük puan alıyor (genel ${f1(o)} / ${f1(y)}). Bağlantı, ses ve danışanın bulunduğu ortamı seans başında kısaca kontrol etmek iyi olabilir.`]);
+    else if (o - y >= 0.5) notes.push(['strong', `Online seanslarınız yüz yüze seanslar kadar, hatta daha iyi puan alıyor (genel ${f1(o)} / ${f1(y)}).`]); }
+  const slots = [['sabah', h => h < 12], ['öğleden sonra', h => h >= 12 && h < 16], ['akşamüstü', h => h >= 16]].map(([l, t]) => ({ l, v: grp(f => { const h = hourOf(f); return h != null && t(h); }), c: cnt(f => { const h = hourOf(f); return h != null && t(h); }) })).filter(s => s.c >= 2 && s.v != null);
+  if (slots.length >= 2) { const s = [...slots].sort((a, b) => b.v - a.v); if (s[0].v - s[s.length - 1].v >= 0.5) notes.push(['weak', `${s[s.length - 1].l[0].toLocaleUpperCase('tr-TR') + s[s.length - 1].l.slice(1)} seanslarınız daha düşük puan alıyor (genel ${f1(s[s.length - 1].v)}; en iyisi ${s[0].l}: ${f1(s[0].v)}). Günün o saatinde yorgunluk ya da arka arkaya seanslar etkili olabilir; araya mola koymayı düşünebilirsiniz.`]); }
+  const firstIds = new Set(); [...new Set(S.appts.map(a => a.client_id))].forEach(cid => { const f = S.appts.filter(a => a.client_id === cid && a.status === 'completed').sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0]; if (f) firstIds.add(f.id); });
+  const isFirst = f => firstIds.has(f.appointment_id);
+  if (cnt(isFirst) >= 2 && cnt(f => !isFirst(f)) >= 2) { const a1 = grp(isFirst), a2 = grp(f => !isFirst(f)); if (a2 - a1 >= 0.5) notes.push(['weak', `İlk görüşmeler sonraki seanslara göre daha düşük puan alıyor (${f1(a1)} / ${f1(a2)}). İlk seansta süreci, gizliliği ve beklentileri konuşmak güveni artırabilir.`]); }
+  const hwRec = S.hw.filter(h => now - +new Date(h.created_at) < 90 * DAY && (h.done_at || (h.due_date && dateOfYmd(h.due_date) < new Date()))); if (hwRec.length >= 3) { const r = Math.round(100 * hwRec.filter(h => h.done_at).length / hwRec.length);
+    notes.push(r >= 70 ? ['strong', `Danışanlarınız verdiğiniz ödevlerin çoğunu yapıyor (%${r}).`] : r < 50 ? ['weak', `Verilen ${hwRec.length} ödevin yalnızca ${hwRec.filter(h => h.done_at).length} tanesi yapılmış (%${r}). Ödevleri daha küçük ve somut tutmak ya da seansta birlikte planlamak yapılma oranını artırabilir.`] : null); }
+  if (done90 >= 5 && fb90 / done90 < 0.4) notes.push(['tip', `Son 90 günde tamamlanan ${done90} seansın ${fb90} tanesine yanıt geldi. Seans sonunda forma kısaca değinmek yanıt sayısını artırır.`]);
+  const comments = all.filter(f => f.comment), low2 = all.filter(f => FBQ.some(([k]) => +(f.ratings || {})[k] >= 1 && +(f.ratings || {})[k] <= 2) || +(f.ratings || {}).olumsuz >= 2).slice(0, 6);
+  const themes = FBTHEMES.map(([l, re]) => [l, comments.filter(f => re.test(f.comment.toLocaleLowerCase('tr-TR'))).length]).filter(t => t[1]).sort((a, b) => b[1] - a[1]);
+  const trend = d => d.a30 != null && d.p30 != null && Math.abs(d.a30 - d.p30) >= 0.2 ? ` <span class="small" style="color:var(--${d.a30 > d.p30 ? 'ok' : 'bad'})">${d.a30 > d.p30 ? '↑' : '↓'} son 30 gün ${f1(d.a30)}</span>` : '';
+  const bar = v => `<div style="height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px"><div style="height:100%;width:${(v / 5) * 100}%;background:var(--acc)"></div></div>`;
+  const li = (t, c) => `<li style="list-style:none;padding-left:0"><span style="color:var(--${c});font-weight:700">${c === 'ok' ? '✓' : c === 'warn' ? '!' : '•'}</span> ${t}</li>`;
+  return head + `<div class="kpis"><div class="kpi"><b>${n}</b><span>Toplam yanıt</span></div><div class="kpi"><b>${f1(avg(all, 'genel'))}</b><span>Genel ortalama (5 üzerinden)</span></div><div class="kpi"><b>${done90 ? '%' + Math.min(100, Math.round(100 * fb90 / done90)) : '–'}</b><span>Yanıt oranı (90 gün)</span></div><div class="kpi"><b>${last30.length}</b><span>Son 30 günde yanıt</span></div></div>
+  <div class="cols"><section>
+    <div class="panel" style="margin-bottom:18px"><h3>Puanlar</h3>${dims.map(d => `<div style="margin:12px 0"><div class="spread" style="margin:0"><span>${esc(d.q)}</span><b>${f1(d.a)}</b></div>${bar(d.a)}${trend(d)}</div>`).join('')}${negV.length ? `<div style="margin:16px 0 4px"><div class="spread" style="margin:0"><span>${esc(FBNEG[1])}</span><b>${negN ? '%' + Math.round(negRate * 100) + ' evet/biraz' : 'Hiç bildirilmedi'}</b></div><p class="small muted" style="margin:4px 0 0">${negV.length} yanıtın ${negN} tanesinde “Biraz” ya da “Evet” işaretlendi.</p></div>` : ''}</div>
+    ${!enough ? `<div class="panel" style="margin-bottom:18px"><p class="muted" style="margin:0">Güçlü yanlarınızı ve gelişime açık alanlarınızı yorumlayabilmek için en az 3 yanıt gerekiyor. Şu an ${n} yanıt var.</p></div>` : `
+    <div class="panel" style="margin-bottom:18px"><h3 style="color:var(--ok)">Güçlü yanlarınız</h3><ul class="list">${strong.map(d => li(esc(FBTIPS[d.k].strong) + ` <span class="small muted">(${esc(d.l)} ${f1(d.a)})</span>`, 'ok')).join('')}${notes.filter(x => x && x[0] === 'strong').map(x => li(esc(x[1]), 'ok')).join('')}${!strong.length && !notes.some(x => x && x[0] === 'strong') ? '<li class="muted">Belirgin bir öne çıkan alan henüz yok; yanıtlar arttıkça netleşir.</li>' : ''}</ul></div>
+    <div class="panel" style="margin-bottom:18px"><h3 style="color:var(--warn)">Gelişime açık alanlar</h3>${weak.length || notes.some(x => x && x[0] !== 'strong') ? `<ul class="list">${weak.map(d => `${li(esc(FBTIPS[d.k].weak) + ` <span class="small muted">(${esc(d.l)} ${f1(d.a)})</span>`, 'warn')}<li style="list-style:none"><span class="small"><b>Deneyebilecekleriniz:</b></span><ul class="small" style="margin:4px 0 0 18px">${FBTIPS[d.k].tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>`).join('')}${notes.filter(x => x && x[0] !== 'strong').map(x => li(esc(x[1]), 'warn') + (x[0] === 'neg' ? `<li style="list-style:none"><span class="small"><b>Deneyebilecekleriniz:</b></span><ul class="small" style="margin:4px 0 0 18px">${FBTIPS.olumsuz.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></li>` : '')).join('')}</ul>` : '<p class="muted" style="margin:0">Belirgin bir zayıf nokta görünmüyor. Böyle devam!</p>'}</div>`}
+  </section><aside>
+    <div class="panel" style="margin-bottom:18px"><h3>Yorumlarda öne çıkanlar</h3>${themes.length ? `<ul class="list">${themes.map(([l, c]) => `<li><div class="spread" style="margin:0"><span>${esc(l)}</span><b>${c}</b></div></li>`).join('')}</ul>` : `<p class="small muted">${comments.length ? 'Yorumlarda belirgin bir ortak konu yok.' : 'Henüz yorum yazılmadı.'}</p>`}</div>
+    ${low2.length ? `<div class="panel" style="margin-bottom:18px;border:2px solid var(--warn)"><h3>Takip etmek isteyebileceğiniz seanslar</h3><p class="small muted">Bir soruya 1 ya da 2 puan verilen ya da olumsuz bir deneyim bildirilen seanslar. Bir sonraki seansta nazikçe konuşmak iyi olabilir.</p><ul class="list">${low2.map(f => fbItem(f, true)).join('')}</ul></div>` : ''}
+    <div class="panel"><h3>Son yorumlar</h3>${comments.length ? `<ul class="list">${comments.slice(0, 6).map(f => `<li><span class="small muted">${esc(fShort.format(new Date(f.created_at)))}</span><br>“${esc(f.comment)}”</li>`).join('')}</ul>` : '<p class="small muted">Henüz yorum yok.</p>'}</div>
+  </aside></div><p class="small muted" style="margin-top:18px">Bu özet yalnızca sizin panelinizde görünür ve danışan yanıtlarından cihazınızda hesaplanır; hiçbir yere gönderilmez. Öneriler genel uygulama önerileridir, mesleki değerlendirmenizin yerini tutmaz.</p>`;
+}
 function undonePanel() { const now = Date.now();
   const u = S.appts.filter(a => a.status === 'confirmed' && +new Date(a.starts_at) + 90 * 60000 < now && now - +new Date(a.starts_at) < 14 * DAY).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   if (!u.length) return '';
@@ -888,7 +951,8 @@ const FORMS = {
   hw: f => { const d = S.hwDraft, el = f.elements, title = el['title'].value.trim(); if (!d) return; if (!title) { toast('Ödevi kısaca yazın.'); return; }
     const body = { id: d.id, client_id: d.client_id, title, details: el['details'].value.trim() || null, due_date: el['due_date'].value || null };
     run(async () => { await S.api.saveHomework(body); S.hwDraft = null; }, d.id ? 'Ödev güncellendi.' : (cById(d.client_id).pending ? 'Ödev kaydedildi. Danışan portala girdiğinde görecek.' : 'Ödev danışanın portalına eklendi.')); },
-  feedback: f => { const v = {}; for (const [k] of FBQ) { const x = f.elements[k].value; if (!x) { toast('Lütfen her soruya 1 ile 5 arasında bir puan verin.'); return; } v[k] = +x; }
+  feedback: f => { const v = {}; for (const [k] of FBQ) { const x = f.elements[k].value; if (!x) { toast('Lütfen ilk iki soruya 1 ile 5 arasında bir puan verin.'); return; } v[k] = +x; }
+    const ng = f.elements[FBNEG[0]].value; if (!ng) { toast('Lütfen olumsuz bir şey yaşayıp yaşamadığınızı da işaretleyin.'); return; } v[FBNEG[0]] = +ng;
     run(() => S.api.submitFeedback(f.dataset.id, v, f.elements['comment'].value.trim()), 'Teşekkürler! Geri bildiriminiz psikoloğunuza iletildi.'); },
   hwDone: f => run(() => S.api.setHomeworkDone(f.dataset.id, true, f.elements['reply'].value.trim()), 'Harika! Psikoloğunuz ödevi yaptığınızı görecek.'),
   onboard: f => run(() => S.api.saveProfile({ full_name: f.full_name.value.trim(), phone: f.phone.value.trim(), kvkk_consent_at: new Date().toISOString() }), 'Hoş geldiniz!'),
