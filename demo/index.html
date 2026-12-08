@@ -194,7 +194,7 @@ function ask(title, text, ok = 'Evet', danger) {
     const done = v => { m.hidden = true; m.innerHTML = ''; res(v); };
     $('#m-no').onclick = () => done(false); $('#m-ok').onclick = () => done(true);
     m.onclick = e => { if (e.target === m) done(false); }; }); }
-const errMsg = e => { const m = e?.message || String(e); if (/appointments_slot_unique|duplicate key/.test(m)) return 'Bu saat az önce doldu. Lütfen başka bir saat seçin.'; if (/Invalid login credentials/i.test(m)) return 'E-posta ya da şifre hatalı. Şifreniz yoksa e-posta ile girin.'; if (/Email not confirmed/i.test(m)) return 'E-posta adresiniz henüz doğrulanmamış. E-posta ile girin.'; if (/should be different/i.test(m)) return 'Yeni şifre eskisiyle aynı olamaz.'; if (/expired|invalid/i.test(m)) return 'Kod geçersiz ya da süresi dolmuş. Yeni bir giriş e-postası isteyin.'; if (/rate limit|security purposes/i.test(m)) return 'Çok sık deneme yapıldı. Lütfen bir dakika sonra tekrar deneyin.'; return m; };
+const errMsg = e => { const m = e?.message || String(e); if (m === 'PREVIEW') return 'Önizlemedesiniz: bu ekrandan danışan adına işlem yapılmaz.'; if (/appointments_slot_unique|duplicate key/.test(m)) return 'Bu saat az önce doldu. Lütfen başka bir saat seçin.'; if (/Invalid login credentials/i.test(m)) return 'E-posta ya da şifre hatalı. Şifreniz yoksa e-posta ile girin.'; if (/Email not confirmed/i.test(m)) return 'E-posta adresiniz henüz doğrulanmamış. E-posta ile girin.'; if (/should be different/i.test(m)) return 'Yeni şifre eskisiyle aynı olamaz.'; if (/expired|invalid/i.test(m)) return 'Kod geçersiz ya da süresi dolmuş. Yeni bir giriş e-postası isteyin.'; if (/rate limit|security purposes/i.test(m)) return 'Çok sık deneme yapıldı. Lütfen bir dakika sonra tekrar deneyin.'; return m; };
 
 /* ---------------- Demo veri katmanı ---------------- */
 function demoApi() {
@@ -291,6 +291,7 @@ function demoApi() {
     async deleteHomework(hid) { homework.splice(homework.findIndex(y => y.id === hid), 1); },
     async setHomeworkDone(hid, done, reply) { const h = homework.find(y => y.id === hid); h.done_at = done ? (h.done_at || iso(Date.now())) : null; h.client_reply = (reply || '').trim() || null; },
     async markHomeworkRead() { homework.forEach(x => { if (x.client_id === meC().id && !x.read_at) x.read_at = iso(Date.now()); }); },
+    async listNotificationsFor(cid) { return clone(notifs.filter(x => x.client_id === cid)); },
     async listNotifications() { return clone(role === 'therapist' ? [] : notifs.filter(x => x.client_id === meC().id)); },
     async markNotificationsRead() { notifs.forEach(x => { if (x.client_id === meC().id && !x.read_at) x.read_at = iso(Date.now()); }); }
   };
@@ -342,9 +343,32 @@ async function supaApi() {
     async deleteHomework(hid) { ok(await sb.from('homework').delete().eq('id', hid)); },
     async setHomeworkDone(hid, done, reply) { ok(await sb.rpc('homework_set_done', { p_id: hid, p_done: done, p_reply: reply || null })); },
     async markHomeworkRead() { ok(await sb.rpc('mark_homework_read')); },
+    async listNotificationsFor(cid) { return ok(await sb.from('notifications').select('*').eq('client_id', cid).order('created_at', { ascending: false }).limit(60)); },
     async listNotifications() { return ok(await sb.from('notifications').select('*').eq('client_id', uid).order('created_at', { ascending: false }).limit(60)); },
     async markNotificationsRead() { ok(await sb.rpc('mark_notifications_read')); }
   };
+}
+
+/* ---------------- Danışan gözünden önizleme ----------------
+   Psikolog çıkış yapmadan danışan ekranlarını görür. Veriler yalnızca okunur;
+   talep, iptal, "yaptım", profil gibi işlemler yapılmaz, okundu bilgisi değişmez. */
+function previewApi(real, c) {
+  const deny = async () => { throw new Error('PREVIEW'); }, noop = async () => {};
+  const me = { ...c, role: 'client', full_name: c.full_name || 'Örnek Danışan', kvkk_consent_at: c.kvkk_consent_at || new Date().toISOString() };
+  const mine = x => (x || []).filter(y => y.client_id === c.id);
+  return { ...real, preview: true, previewName: me.full_name, previewVirtual: !!c.virtual,
+    async me() { return { ...me }; }, async hasPassword() { return false; },
+    async listAppointments() { return mine(await real.listAppointments()); },
+    async listNotes() { return mine(await real.listNotes()); },
+    async listHomework() { return mine(await real.listHomework()); },
+    async listNotifications() { return c.virtual ? [] : await real.listNotificationsFor(c.id); },
+    async listClients() { return []; },
+    requestAppointment: deny, updateAppointment: deny, createAppointment: deny, saveProfile: deny, setHomeworkDone: deny, setPassword: deny, savePush: deny, deletePush: deny,
+    markNoteRead: noop, markHomeworkRead: noop, markNotificationsRead: noop };
+}
+function previewBar() {
+  if (!S.api.preview) return '';
+  return `<div class="panel fade" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;border:2px solid var(--acc, #7d2a39)"><span><b>Danışan gözünden görüyorsunuz</b> · ${esc(S.api.previewName)}${S.api.previewVirtual ? ' (yeni bir danışan)' : ''}<br><span class="small muted">Ekranlar danışanın gördüğü gibidir. Buradan randevu alınmaz, iptal edilmez; hiçbir şey değişmez.</span></span><button class="primary" data-act="previewExit">Psikolog paneline dön</button></div>`;
 }
 
 /* ---------------- Yükleme ---------------- */
@@ -441,15 +465,16 @@ function renderShell() {
   const s = S.settings || {};
   $('#pname').textContent = s.practice_name || 'Danışan Portalı';
   $('#psub').textContent = isT() ? 'Psikolog paneli' : [s.title, s.therapist_name].filter(Boolean).join(' ') + ' · Danışan portalı';
-  $('#who').innerHTML = S.me ? `<span>${esc(S.me.full_name || S.me.email || '')}</span>${S.api.demo ? '' : '<button class="link" data-act="logout" style="color:inherit">Çıkış</button>'}` : '';
+  $('#who').innerHTML = !S.me ? '' : S.api.preview ? `<span>Önizleme: ${esc(S.api.previewName)}</span><button class="link" data-act="previewExit" style="color:inherit">Panele dön</button>`
+    : `<span>${esc(S.me.full_name || S.me.email || '')}</span>${isT() ? '<button class="link" data-act="previewAs" style="color:inherit">Danışan gözünden gör</button>' : ''}${S.api.demo ? '' : '<button class="link" data-act="logout" style="color:inherit">Çıkış</button>'}`;
   $('#tabs').innerHTML = S.me ? tabsFor().map(([k, l, b]) => `<button data-act="tab" data-t="${k}" aria-current="${S.tab === k}">${esc(l)}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join('') : '';
   if (S.api.demo) { $('#demobar').hidden = false; $('#demo-t').className = isT() ? 'primary' : ''; $('#demo-c').className = isT() ? '' : 'primary'; }
 }
 function render() {
   renderShell();
-  if (!isT() && (!S.me.full_name || !S.me.kvkk_consent_at)) { $('#app').innerHTML = viewOnboard(); return; }
+  if (!isT() && !S.api.preview && (!S.me.full_name || !S.me.kvkk_consent_at)) { $('#app').innerHTML = viewOnboard(); return; }
   const v = { talepler: tRequests, ajanda: tAgenda, danisanlar: tClients, ayarlar: tSettings, randevu: cBook, randevularim: cMine, notlar: cNotes, odevler: cHomework, bildirimler: cNotifs, hesap: cAccount }[S.tab];
-  $('#app').innerHTML = (isT() ? kpis() : pushNudge() + nextCard()) + v();
+  $('#app').innerHTML = previewBar() + (isT() ? kpis() : (S.api.preview ? '' : pushNudge()) + nextCard()) + v();
   if (S.tab === 'notlar') markNotesRead();
   if (S.tab === 'odevler' && unreadHw()) S.api.markHomeworkRead().then(() => setTimeout(() => { S.hw.forEach(h => h.read_at = h.read_at || new Date().toISOString()); renderShell(); }, 2500)).catch(console.error);
   if (S.tab === 'bildirimler' && unreadNotifs()) S.api.markNotificationsRead().then(() => { S.notifs.forEach(n => n.read_at = n.read_at || new Date().toISOString()); renderShell(); });
@@ -562,7 +587,7 @@ function clientFile(cid) {
   const hist = st.mine.slice().sort((a, b) => b.starts_at.localeCompare(a.starts_at));
   return `<button class="link" data-act="closeClient">← Tüm danışanlar</button>
   <div class="spread" style="margin-top:8px"><div><h2 style="margin:0">${esc(c.full_name || c.email)}${c.pending ? ' <span class="chip c-wait">Portala girmedi</span>' : ''}</h2><p class="muted small">${esc(c.phone || '')}${c.phone && c.email ? ' · ' : ''}${esc(c.email || '')}${c.kvkk_consent_at ? ` · KVKK onayı ${esc(fShort.format(new Date(c.kvkk_consent_at)))}` : ''}</p></div>
-    <div class="row">${wa ? `<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button data-act="hwNew" data-c="${esc(cid)}">Ödev ver</button><button class="primary" data-act="writeNote" data-c="${esc(cid)}">Yeni seans notu</button></div></div>
+    <div class="row"><button data-act="previewAs" data-c="${esc(cid)}">Onun gözünden gör</button>${wa ? `<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}<button data-act="hwNew" data-c="${esc(cid)}">Ödev ver</button><button class="primary" data-act="writeNote" data-c="${esc(cid)}">Yeni seans notu</button></div></div>
   <div class="kpis"><div class="kpi"><b>${st.done.length}</b><span>Tamamlanan seans</span></div><div class="kpi"><b>${st.lastAt ? esc(fShort.format(st.lastAt)) : '—'}</b><span>Son seans</span></div><div class="kpi"><b>${st.next ? esc(fShort.format(new Date(st.next.starts_at))) : '—'}</b><span>Sonraki seans</span></div><div class="kpi"><b style="font-size:20px;white-space:normal">${esc(freqLabel(c.session_interval_days))}</b><span>Seans sıklığı</span></div></div>
   ${S.draft && S.draft.client_id === cid ? noteEditor() : ''}
   <div class="cols"><section><h3 style="margin-bottom:10px">Seans notları</h3>${notes.length ? notes.map(n => noteCard(n, true)).join('') : '<div class="empty">Bu danışana henüz not eklenmedi.</div>'}${hwSection(cid)}</section>
@@ -740,7 +765,12 @@ function cAccount() {
 async function run(fn, msg) { try { await fn(); if (msg) toast(msg); await load(); } catch (e) { console.error(e); toast(errMsg(e)); } }
 const A = {
   tab: d => { S.tab = d.t; S.clientId = null; S.draft = null; S.hwDraft = null; render(); scrollTo(0, 0); },
-  demoRole: async d => { S.api.setRole(d.r); S.tab = null; S.clientId = null; S.draft = null; await load(); },
+  previewAs: async d => { if (S.api.preview) return; const c = d.c ? cById(d.c) : { id: '__onizleme__', virtual: true, full_name: 'Örnek Danışan', role: 'client' };
+    S.realApi = S.api; S.api = previewApi(S.api, c); S.tabBack = S.tab; S.backClient = d.c || null; S.tab = null; S.clientId = null; S.draft = null; S.hwDraft = null;
+    S.pick = { day: null, slot: null, mode: 'yuz_yuze', note: '', agree: false }; await load(); scrollTo(0, 0); },
+  previewExit: async () => { if (!S.realApi) return; S.api = S.realApi; S.realApi = null; S.pick = { day: null, slot: null, mode: 'yuz_yuze', note: '', agree: false };
+    S.tab = S.backClient ? 'danisanlar' : (S.tabBack || null); S.clientId = S.backClient; S.backClient = null; await load(); scrollTo(0, 0); },
+  demoRole: async d => { if (S.realApi) { S.api = S.realApi; S.realApi = null; } S.api.setRole(d.r); S.tab = null; S.clientId = null; S.draft = null; await load(); },
   logout: async () => { await S.api.signOut(); S.loginSent = ''; await load(); },
   loginReset: () => { S.loginSent = ''; renderLogin(); },
   loginMode: d => { S.loginMode = d.m; S.loginSent = ''; renderLogin(); },
@@ -748,6 +778,7 @@ const A = {
   pwCancel: () => { S.pwEdit = false; render(); },
   pushLater: () => { S.pushDismiss = true; render(); },
   pushOn: async () => {
+    if (S.api.preview) { toast(errMsg(new Error('PREVIEW'))); return; }
     try {
       if (!pushSupported()) { toast(isIOS && !standalone() ? "iPhone'da bildirim için önce portalı Ana Ekrana ekleyip oradan açın." : 'Bu tarayıcı bildirimleri desteklemiyor.'); return; }
       const perm = await Notification.requestPermission();
@@ -762,6 +793,7 @@ const A = {
     } catch (e) { console.error(e); toast('Bildirimler açılamadı: ' + errMsg(e)); }
   },
   pushOff: async () => {
+    if (S.api.preview) { toast(errMsg(new Error('PREVIEW'))); return; }
     try { const reg = swReg || await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); if (sub) { await S.api.deletePush(sub.endpoint).catch(() => {}); await sub.unsubscribe(); } S.pushOn = false; render(); toast('Bu cihazda bildirimler kapatıldı.'); }
     catch (e) { toast(errMsg(e)); }
   },
